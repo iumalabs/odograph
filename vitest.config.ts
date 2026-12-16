@@ -9,6 +9,9 @@ export default defineConfig(async () => {
     test: {
       include: ["tests/server/**/*.test.ts", "tests/client/**/*.test.ts"],
       setupFiles: ["./tests/setup/apply-migrations.ts"],
+      // CI and Deploy Preview run this suite at the same time on one host, where
+      // the slowest tests exceed the default of 5 seconds.
+      testTimeout: 20_000,
     },
     plugins: [
       cloudflareTest({
