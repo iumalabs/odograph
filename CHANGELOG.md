@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.18.2](https://github.com/iumalabs/odograph/compare/v1.18.1...v1.18.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* **monitoring:** use the current FlightDeck DSN ([#302](https://github.com/iumalabs/odograph/issues/302)) ([bb49f17](https://github.com/iumalabs/odograph/commit/bb49f179afbcef95724bab953b6298c78f10dee1))
+
 ## [1.18.1](https://github.com/iumalabs/odograph/compare/v1.18.0...v1.18.1) (2026-08-28)
 
 
