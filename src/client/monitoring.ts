@@ -9,8 +9,7 @@ type ScrubbableEvent = Parameters<NonNullable<BrowserOptions["beforeSend"]>>[0];
 // Sentry-protocol-compatible ingest identifier for FlightDeck's Odograph project. Not treated as a
 // protected secret — it's a write-only event-submission identifier that ships inside the client
 // bundle by design regardless of where it's stored (specs/054-error-monitoring/research.md).
-const FLIGHTDECK_DSN =
-  "https://fb19ac54c5823d902bd14198f6052dff@flightdeck.iuma.dev/a2e8589f-2405-4109-a364-865672b6963f";
+const FLIGHTDECK_DSN = "https://fff5f0c1fbd9f8d9aef704ad1d22c0e2@flightdeck.iuma.dev/7";
 
 /**
  * Strips anything that could carry tenant-identifying data (FR-005) from an outgoing event —
