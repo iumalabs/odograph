@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.19.0](https://github.com/iumalabs/odograph/compare/v1.18.2...v1.19.0) (2026-12-20)
+
+
+### Features
+
+* streamline mobile fill-ups and import Telegram fuel photos ([#304](https://github.com/iumalabs/odograph/issues/304)) ([c84324d](https://github.com/iumalabs/odograph/commit/c84324d65eabf4116e183e991f78b6930b6380b0))
+
 ## [1.18.2](https://github.com/iumalabs/odograph/compare/v1.18.1...v1.18.2) (2026-12-18)
 
 
