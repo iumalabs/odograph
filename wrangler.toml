@@ -124,3 +124,9 @@ name = "EMAIL"
 [[env.production.r2_buckets]]
 binding = "ATTACHMENTS"
 bucket_name = "odograph-production-attachments"
+
+[env.preview.ai]
+binding = "AI"
+
+[env.production.ai]
+binding = "AI"

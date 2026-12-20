@@ -1,4 +1,4 @@
-import { lazy, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { addPasskey, loginWithPasskey, registerWithPasskey } from "./auth/passkey";
 import type { PasskeyIdentity } from "./auth/passkey";
 import { MagicLinkRequestError, requestMagicLink, requestMagicLinkLink } from "./auth/magic-link";
@@ -133,6 +133,11 @@ type MagicLinkOutcome = "ok" | "error" | "linked" | null;
 type OidcOutcome = "ok" | "error" | "linked" | null;
 type OidcProvider = "google" | "cloudflare" | null;
 
+function localToday() {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
 export function App() {
   const [currency, setCurrency] = useCurrency();
   const symbol = currencySymbol(currency);
@@ -193,7 +198,7 @@ export function App() {
     {},
   );
   const [fuelRecords, setFuelRecords] = useState<FuelRecord[]>([]);
-  const [fuelDate, setFuelDate] = useState("");
+  const [fuelDate, setFuelDate] = useState(localToday);
   const [fuelOdometerReading, setFuelOdometerReading] = useState("");
   const [fuelVolume, setFuelVolume] = useState("");
   const [fuelCost, setFuelCost] = useState("");
@@ -234,7 +239,10 @@ export function App() {
   // lists below always reflect the queue's current state without a manual refetch.
   const queueSnapshot = useSyncExternalStore(subscribeQueue, getQueueSnapshot);
   const rejectedActionCount = queueSnapshot.actions.filter((a) => a.status === "rejected").length;
-  const mergedVehicles = mergeVehicles(vehicles, queueSnapshot.actions);
+  const mergedVehicles = useMemo(() => mergeVehicles(vehicles, queueSnapshot.actions), [
+    vehicles,
+    queueSnapshot.actions,
+  ]);
   const vehicleScopedActions = queueSnapshot.actions.filter((a) =>
     a.vehicleId === selectedVehicleId
   );
@@ -315,6 +323,12 @@ export function App() {
   }
 
   function selectVehicle(id: string) {
+    if (id !== selectedVehicleId) {
+      setFuelDate(localToday());
+      setFuelCost("");
+      setFuelVolume("");
+      setFuelOdometerReading("");
+    }
     storeSelectedVehicleId(id);
     setSelectedVehicleId(id);
   }
@@ -892,6 +906,7 @@ export function App() {
           : (
             <LazyViewBoundary>
               <FuelRecordPanel
+                key={selectedVehicleId}
                 vehicleId={selectedVehicleId}
                 records={mergedFuelRecords}
                 currencySymbol={symbol}
@@ -916,7 +931,11 @@ export function App() {
                         cost: Number(fuelCost),
                       }),
                     () => {
-                      setFuelDate("");
+                      setFuelDate(localToday());
+                      void fetch(
+                        "/api/v1/fuel-scans/vehicle/" + encodeURIComponent(selectedVehicleId),
+                        { method: "DELETE" },
+                      ).catch(() => {});
                       setFuelOdometerReading("");
                       setFuelVolume("");
                       setFuelCost("");
@@ -1426,27 +1445,22 @@ export function App() {
       onSignOut={handleSignOut}
     >
       <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-          <span style={{ font: "400 11.5px var(--font-mono)", color: "var(--dim)" }}>
-            {t("signedInAs", { tenantId: identity.tenantId ?? "" })}
-          </span>
+        <div className="garage-tools">
           <SyncStatusIndicator
             snapshot={queueSnapshot}
             onOpenReview={() => setView("review")}
           />
+          <SearchBar
+            onSelectVehicle={(id) => {
+              selectVehicle(id);
+              setView("dashboard");
+            }}
+            onSelectRecord={(id, kind) => {
+              selectVehicle(id);
+              setView(kind);
+            }}
+          />
         </div>
-
-        <SearchBar
-          onSelectVehicle={(id) => {
-            selectVehicle(id);
-            setView("dashboard");
-          }}
-          onSelectRecord={(id, kind) => {
-            selectVehicle(id);
-            setView(kind);
-          }}
-        />
-
         <Garage
           vehicles={mergedVehicles}
           distanceUnit={distanceUnit}
@@ -1502,6 +1516,9 @@ export function App() {
               t("vehicleAddedToast"),
             )}
         />
+        <small className="session-id">
+          {t("signedInAs", { tenantId: identity.tenantId ?? "" })}
+        </small>
       </div>
     </AppShell>
   );

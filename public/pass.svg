@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 260" fill="none">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#193861"/><stop offset=".42" stop-color="#6f9eac"/><stop offset=".63" stop-color="#f9bc91"/><stop offset="1" stop-color="#ef9470"/></linearGradient>
+ <linearGradient id="asphalt" x2="0" y2="1"><stop stop-color="#617889"/><stop offset="1" stop-color="#1c3248"/></linearGradient>
+ <radialGradient id="glow"><stop stop-color="#ffcc88" stop-opacity=".9"/><stop offset="1" stop-color="#ffd395" stop-opacity="0"/></radialGradient>
+ <path id="fir" d="M0 0l-3 11h1l-4 9h2l-5 11H9L4 20h2l-4-9h1Z"/>
+ <g id="trees"><use href="#fir" y="14"/><use href="#fir" x="9" y="5"/><use href="#fir" x="20" y="11"/><use href="#fir" x="32"/><use href="#fir" x="44" y="16"/></g>
+</defs>
+<path fill="url(#sky)" d="M0 0h800v260H0z"/>
+<circle cx="538" cy="106" r="150" fill="url(#glow)"/><circle cx="538" cy="106" r="45" fill="#ffe6b9"/>
+<path fill="#ffedd0" opacity=".42" d="m388 104 136-3-43 5zm177-26 150-4-101 7zm-89 39 179-5-51 6z"/>
+<path fill="#526c83" d="M0 135 223 65l89 40 39-16 61 37 32-13 30 17 17-7 45 21 68-40 32 6 86-55 78 42v163H0Z"/>
+<path fill="#2b4b65" d="m0 128 210-80 77 50 36-12 64 48 32-7 80 35 53-10 60-35 15 3 81-67 23 14 30-19 39 25v187H0Z"/>
+<path fill="#a7c4cc" d="m638 111 70-58 23 14 30-19 39 25v18l-41-32-22 24-21-11 8 15-19-13-28 28 12-23zM211 48l76 50-44-17-2 7z"/>
+<path fill="#19364b" d="m0 100 214-12 58 37 65 1 67 30 64 9 54 5 87-25 70-38 24 4 97-41v190H0Z"/>
+<g fill="#102738"><use href="#trees" transform="translate(606 134)"/><use href="#trees" transform="translate(658 102) scale(1.6)"/><use href="#trees" transform="translate(728 61) scale(2.5)"/><use href="#trees" transform="translate(339 120)"/><use href="#trees" transform="translate(258 88) scale(1.8)"/>
+<path d="m0 122 336 27 163 24 202-36 99-31v154H0z"/></g>
+<path fill="#0a1b2c" d="m0 110 361 67 129 2 310-38v119H0z"/>
+<path fill="url(#asphalt)" d="M443 260c30-50 230-56 154-73-31-7-120-5-83-16-31 9 88 7 123 16 82 21-77 36-51 73Z"/>
+<path stroke="#afd4dd" stroke-width="2" d="M443 260c30-50 230-56 154-73M586 260c-26-37 133-52 51-73"/>
+<path stroke="#ffb072" stroke-width="3" stroke-dasharray="31 14 19 11 12 8 7 6 5 4 3 3" d="M514 260c1-45 194-57 103-73"/>
+<path stroke="#fd8966" stroke-width="2" d="M605 260c-28-34 124-52 40-73"/>
+<path stroke="#ffddb1" d="M410 260c48-57 243-55 184-72"/>
+</svg>

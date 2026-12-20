@@ -29,7 +29,17 @@ export type VapidSecrets = {
 };
 
 export type AppEnv = {
-  Bindings: Env & GoogleOidcSecrets & CloudflareOidcSecrets & VapidSecrets;
+  Bindings:
+    & Env
+    & {
+      AI?: Ai;
+      TELEGRAM_BOT_TOKEN?: string;
+      TELEGRAM_BOT_NAME?: string;
+      TELEGRAM_WEBHOOK_SECRET?: string;
+    }
+    & GoogleOidcSecrets
+    & CloudflareOidcSecrets
+    & VapidSecrets;
   Variables: {
     tenant: TenantContext;
     sessionTokenHash: string;

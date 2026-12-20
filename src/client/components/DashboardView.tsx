@@ -1,3 +1,4 @@
+import { DriveHeader } from "./DriveHeader";
 import { useEffect, useState } from "react";
 import type { Vehicle } from "../vehicles";
 import {
@@ -12,7 +13,7 @@ import type { FuelRecord } from "../fuel-records";
 import type { WithSyncStatus } from "../offline/merge";
 import { convertDistance } from "../distance";
 import type { DistanceUnit } from "../distance";
-import { CarIcon, DashboardIcon } from "../design/icons";
+import { CarIcon } from "../design/icons";
 import { t } from "../i18n/strings";
 // Statically imported (not its own lazy() chunk) deliberately — it's always rendered right here,
 // never independently, and having it resolve as a second, separately-timed dynamic import
@@ -232,13 +233,15 @@ export function DashboardView(
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
-        <DashboardIcon size={16} />
-        <span style={{ font: "600 20px var(--font-ui)", letterSpacing: "-.02em" }}>
-          {vehicle.name}
-        </span>
-      </div>
-
+      <DriveHeader
+        name={vehicle.name}
+        unit={distanceUnit}
+        odometer={loaded && data?.aggregates?.currentOdometer != null
+          ? Math.round(
+            convertDistance(data.aggregates.currentOdometer, vehicle.odometerUnit, distanceUnit),
+          )
+          : null}
+      />
       <div
         className="dashboard-stat-grid"
         style={{
@@ -325,7 +328,9 @@ export function DashboardView(
         </div>
       </div>
 
+      <h3 className="log-title">{t("sixMonths")}</h3>
       <div
+        className="spending-chart"
         style={{
           border: "1px solid var(--line)",
           background: "var(--panel)",
@@ -392,7 +397,10 @@ export function DashboardView(
           })}
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+      <div
+        className="dashboard-lists"
+        style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}
+      >
         <div
           style={{
             border: "1px solid var(--line)",

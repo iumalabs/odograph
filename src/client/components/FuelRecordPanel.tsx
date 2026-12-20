@@ -1,3 +1,4 @@
+import { TelegramScan } from "./TelegramScan";
 import { useEffect, useState } from "react";
 import type { Attachment, FuelPreview, FuelRecord } from "../fuel-records";
 import { fetchFuelPreview } from "../fuel-records";
@@ -163,8 +164,127 @@ export function FuelRecordPanel(props: FuelRecordPanelProps) {
     setEditingId(null);
   }
 
+  const newestFirst = [...records].sort((a, b) =>
+    b.fuelDate.localeCompare(a.fuelDate) || b.odometerReading - a.odometerReading
+  );
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <section className="fill-card">
+        <div className="fill-title">
+          <FuelIcon size={24} />
+          <h2>{t("addFuelRecord")}</h2>
+          {records.length > 0 && (
+            <small>
+              {t("lastOdo")} · {newestFirst[0]?.odometerReading} {vehicleOdometerUnit}
+            </small>
+          )}
+        </div>
+        <TelegramScan
+          vehicleId={vehicleId}
+          unit={vehicleOdometerUnit}
+          currency={currencySymbol}
+          apply={(v) => {
+            if (v.odometer !== null) onOdometerReadingChange(String(v.odometer));
+            if (v.volume !== null) onVolumeChange(String(v.volume));
+            if (v.cost !== null) onCostChange(String(v.cost));
+          }}
+        />
+        <form
+          className="fill-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onAddRecord();
+          }}
+        >
+          <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <span style={mono9}>{t("fuelDateLabel")}</span>
+            <input
+              type="date"
+              required
+              value={fuelDate}
+              onChange={(event) => onFuelDateChange(event.target.value)}
+              style={numberInputStyle}
+            />
+          </label>
+          <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <span style={mono9}>{t("fuelOdometerLabel")} · {vehicleOdometerUnit}</span>
+            <input
+              type="number"
+              required
+              inputMode="decimal"
+              min="0"
+              step="any"
+              value={odometerReading}
+              onChange={(event) => onOdometerReadingChange(event.target.value)}
+              style={numberInputStyle}
+            />
+          </label>
+          <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <span style={mono9}>
+              {t("fuelVolumeLabel")} · {vehicleOdometerUnit === "km" ? t("litre") : t("gallon")}
+            </span>
+            <input
+              type="number"
+              required
+              inputMode="decimal"
+              min="0.001"
+              step="any"
+              value={volume}
+              onChange={(event) => onVolumeChange(event.target.value)}
+              style={numberInputStyle}
+            />
+          </label>
+          <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <span style={mono9}>{t("fuelCostLabel")} · {currencySymbol}</span>
+            <input
+              type="number"
+              required
+              inputMode="decimal"
+              min="0"
+              step="any"
+              value={cost}
+              onChange={(event) => onCostChange(event.target.value)}
+              style={numberInputStyle}
+            />
+          </label>
+          <button
+            type="submit"
+            style={{
+              background: "var(--acc)",
+              color: "var(--on-acc)",
+              border: "1px solid var(--acc)",
+              borderRadius: "var(--radius-md)",
+              padding: "11px 14px",
+              font: "600 11.5px var(--font-ui)",
+              cursor: "pointer",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 7,
+            }}
+          >
+            <AddIcon size={15} />
+            {t("addFuelRecord")}
+          </button>
+          {(preview?.economy != null || preview?.costPerDistance != null) && (
+            <div style={{ flex: "1 0 100%", display: "flex", gap: 16 }}>
+              {preview.economy != null && (
+                <span style={{ font: "500 10.5px var(--font-mono)", color: "var(--dim)" }}>
+                  {t("fuelEconomyPreviewLabel")}: {preview.economy.toFixed(1)}
+                </span>
+              )}
+              {preview.costPerDistance != null && (
+                <span style={{ font: "500 10.5px var(--font-mono)", color: "var(--dim)" }}>
+                  {t("fuelCostPerDistancePreviewLabel")}: {currencySymbol}
+                  {preview.costPerDistance.toFixed(2)}
+                </span>
+              )}
+            </div>
+          )}
+        </form>
+      </section>
+      <h3 className="log-title">
+        {t("fuelLog")} <small>{records.length}</small>
+      </h3>
       {records.length === 0
         ? (
           <div
@@ -203,12 +323,13 @@ export function FuelRecordPanel(props: FuelRecordPanelProps) {
               overflow: "hidden",
             }}
           >
-            {records.map((record) => {
+            {newestFirst.map((record) => {
               const attachments = attachmentsByRecordId[record.id] ?? [];
               const isEditing = editingId === record.id;
               return (
                 <div
                   key={record.id}
+                  className="fuel-row"
                   style={{
                     display: "flex",
                     flexDirection: "column",
@@ -336,7 +457,7 @@ export function FuelRecordPanel(props: FuelRecordPanelProps) {
                           )}
                         </span>
                         <span style={{ font: "400 12.5px var(--font-mono)", color: "var(--fg)" }}>
-                          {record.volume}
+                          {record.volume} {vehicleOdometerUnit === "km" ? t("litre") : t("gallon")}
                         </span>
                         <span style={{ font: "400 12.5px var(--font-mono)", color: "var(--fg)" }}>
                           {currencySymbol}
@@ -566,90 +687,6 @@ export function FuelRecordPanel(props: FuelRecordPanelProps) {
             })}
           </div>
         )}
-
-      <div
-        style={{
-          border: "1px solid var(--line)",
-          background: "var(--panel)",
-          borderRadius: "var(--radius-lg)",
-          padding: "16px 18px",
-          display: "flex",
-          gap: 10,
-          flexWrap: "wrap",
-          alignItems: "flex-end",
-        }}
-      >
-        <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <span style={mono9}>{t("fuelDateLabel")}</span>
-          <input
-            type="date"
-            value={fuelDate}
-            onChange={(event) => onFuelDateChange(event.target.value)}
-            style={numberInputStyle}
-          />
-        </label>
-        <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <span style={mono9}>{t("fuelOdometerLabel")}</span>
-          <input
-            type="number"
-            value={odometerReading}
-            onChange={(event) => onOdometerReadingChange(event.target.value)}
-            style={numberInputStyle}
-          />
-        </label>
-        <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <span style={mono9}>{t("fuelVolumeLabel")}</span>
-          <input
-            type="number"
-            value={volume}
-            onChange={(event) => onVolumeChange(event.target.value)}
-            style={numberInputStyle}
-          />
-        </label>
-        <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <span style={mono9}>{t("fuelCostLabel")}</span>
-          <input
-            type="number"
-            value={cost}
-            onChange={(event) => onCostChange(event.target.value)}
-            style={numberInputStyle}
-          />
-        </label>
-        <button
-          type="button"
-          onClick={onAddRecord}
-          style={{
-            background: "var(--acc)",
-            color: "var(--on-acc)",
-            border: "1px solid var(--acc)",
-            borderRadius: "var(--radius-md)",
-            padding: "11px 14px",
-            font: "600 11.5px var(--font-ui)",
-            cursor: "pointer",
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 7,
-          }}
-        >
-          <AddIcon size={15} />
-          {t("addFuelRecord")}
-        </button>
-        {(preview?.economy != null || preview?.costPerDistance != null) && (
-          <div style={{ flex: "1 0 100%", display: "flex", gap: 16 }}>
-            {preview.economy != null && (
-              <span style={{ font: "500 10.5px var(--font-mono)", color: "var(--dim)" }}>
-                {t("fuelEconomyPreviewLabel")}: {preview.economy.toFixed(1)}
-              </span>
-            )}
-            {preview.costPerDistance != null && (
-              <span style={{ font: "500 10.5px var(--font-mono)", color: "var(--dim)" }}>
-                {t("fuelCostPerDistancePreviewLabel")}: {currencySymbol}
-                {preview.costPerDistance.toFixed(2)}
-              </span>
-            )}
-          </div>
-        )}
-      </div>
     </div>
   );
 }
