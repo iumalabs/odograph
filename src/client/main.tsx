@@ -8,6 +8,7 @@ import { init as initOfflineQueue } from "./offline/queue";
 import "./design/tokens.css";
 import "./design/base.css";
 import "./design/responsive.css";
+import "./design/drive.css";
 
 // specs/054-error-monitoring: production-only, PII-scrubbed error/trace capture (config lives in
 // ./monitoring.ts, gated by __WRANGLER_ENV__ — see FR-004/FR-005). Initialized before the first

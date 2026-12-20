@@ -2,30 +2,30 @@
    converged direction; light is the fully-specified secondary theme (spec.md User Story 4). */
 
 :root {
-  --bg: #0a0c0f;
-  --panel: #13171c;
-  --panel2: #1a1f26;
-  --line: #242b34;
+  --bg: #0b111b;
+  --panel: #121c2a;
+  --panel2: #1b293a;
+  --line: #28374a;
   --fg: #e9eef4;
-  --dim: #7f8b99;
-  --acc: #d4ff3f;
+  --dim: #a2b1c5;
+  --acc: #68e5c3;
   --acc2: #3ea6ff;
   --warn: #ff6b3d;
-  --on-acc: #0a0c0f;
+  --on-acc: #0b111b;
 
-  --radius-sm: 5px;
+  --radius-sm: 6px;
   --radius-md: 8px;
-  --radius-lg: 12px;
+  --radius-lg: 18px;
 }
 
 [data-theme="light"] {
-  --bg: #e9ebee;
+  --bg: #f1f5f9;
   --panel: #ffffff;
   --panel2: #f4f6f8;
   --line: #d6dbe1;
   --fg: #0d1116;
   --dim: #5d6874;
-  --acc: #3f5c00;
+  --acc: #00745e;
   --acc2: #0a66c2;
   --warn: #c2410c;
   --on-acc: #ffffff;

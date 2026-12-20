@@ -8,6 +8,23 @@ import { useSyncExternalStore } from "react";
 // key, not a literal.
 
 const en = {
+  navMore: "More",
+  quickFuel: "Fill up",
+  quickService: "Service",
+  fuelLog: "Fuel log",
+  scanTitle: "Photos from Telegram",
+  scanHint: "Send a dashboard and pump photo. Check the numbers before saving.",
+  scanStart: "Connect",
+  scanOpen: "Open Telegram",
+  scanWaiting:
+    "Press Start in the bot and send photos within 10 minutes. Check the numbers before applying.",
+  scanApply: "Apply readings",
+  scanEnd: "Disconnect",
+  scanError: "Could not sync with Telegram. Try again.",
+  lastOdo: "Last odometer",
+  sixMonths: "Expenses · 6 months",
+  litre: "L",
+  gallon: "gal",
   appTitle: "Odograph",
   appTagline: "Vehicle maintenance tracker",
   landingKicker: "VEHICLE MAINTENANCE LOG",
@@ -310,6 +327,23 @@ const en = {
 } as const;
 
 const ru = {
+  navMore: "Ещё",
+  quickFuel: "Заправить",
+  quickService: "Сервис",
+  fuelLog: "Журнал заправок",
+  scanTitle: "Фото из Telegram",
+  scanHint: "Пришлите фото одометра и колонки. Проверьте цифры перед сохранением.",
+  scanStart: "Подключить",
+  scanOpen: "Открыть Telegram",
+  scanWaiting:
+    "Нажмите «Старт» в боте и пришлите фото в течение 10 минут. Сверьте цифры перед переносом.",
+  scanApply: "Перенести в форму",
+  scanEnd: "Отключить",
+  scanError: "Ошибка синхронизации с Telegram. Повторите попытку.",
+  lastOdo: "Последний пробег",
+  sixMonths: "Расходы за 6 месяцев",
+  litre: "л",
+  gallon: "гал",
   appTitle: "Odograph",
   appTagline: "Трекер обслуживания автомобиля",
   landingKicker: "ЖУРНАЛ ОБСЛУЖИВАНИЯ АВТОМОБИЛЯ",

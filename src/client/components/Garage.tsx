@@ -1,3 +1,4 @@
+import { DriveHeader } from "./DriveHeader";
 import { useEffect, useRef, useState } from "react";
 import type { Vehicle } from "../vehicles";
 import { vehiclePhotoUrl } from "../vehicles";
@@ -147,8 +148,19 @@ export function Garage(props: GarageProps) {
     };
   }, [vehicles, distanceUnit]);
 
+  const current = vehicles.find((v) => v.id === selectedVehicleId);
+  const odo = current ? summaries[current.id]?.currentOdometer : null;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+    <div className="garage-list">
+      {current && (
+        <DriveHeader
+          name={current.name}
+          odometer={odo == null
+            ? null
+            : Math.round(convertDistance(odo, current.odometerUnit, distanceUnit))}
+          unit={distanceUnit}
+        />
+      )}
       {vehicles.map((vehicle) => {
         const spec = [vehicle.make, vehicle.model, vehicle.year ? String(vehicle.year) : null]
           .filter(Boolean)
@@ -175,6 +187,7 @@ export function Garage(props: GarageProps) {
           : null;
         return (
           <button
+            className="vehicle-card"
             key={vehicle.id}
             type="button"
             onClick={() => onSelectVehicle(vehicle.id)}
@@ -193,6 +206,7 @@ export function Garage(props: GarageProps) {
             }}
           >
             <div
+              className="vehicle-cover"
               role="button"
               tabIndex={0}
               title={t("uploadVehiclePhotoLabel")}
@@ -323,7 +337,7 @@ export function Garage(props: GarageProps) {
                 )}
               </div>
 
-              <div style={{ display: "flex", gap: 26, flexWrap: "wrap" }}>
+              <div className="vehicle-stats" style={{ display: "flex", gap: 26, flexWrap: "wrap" }}>
                 <div>
                   <div style={statLabelStyle}>{t("odometerLabel")}, {distanceUnit}</div>
                   <div style={statValueStyle}>
@@ -421,6 +435,7 @@ export function Garage(props: GarageProps) {
       )}
 
       <div
+        className="vehicle-form"
         style={{
           border: "1px solid var(--line)",
           background: "var(--panel)",

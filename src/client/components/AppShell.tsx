@@ -138,7 +138,7 @@ export function AppShell(
   const [language, setLanguage] = useLanguage();
   // A single value (rather than one boolean per dropdown) makes opening one header dropdown
   // close any other automatically, instead of both rendering at once and overlapping (#259).
-  const [openMenu, setOpenMenu] = useState<"currency" | "account" | null>(null);
+  const [openMenu, setOpenMenu] = useState<"currency" | "account" | "more" | null>(null);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -168,7 +168,7 @@ export function AppShell(
         }}
       >
         <span className="app-nav-logo">
-          <Logo size={34} />
+          <Logo size={32} withWordmark />
         </span>
         <span
           className="app-nav-version"
@@ -181,61 +181,91 @@ export function AppShell(
         >
           v{APP_VERSION}
         </span>
-        {NAV_ITEMS.map(({ view: itemView, icon: Icon, labelKey }) => {
-          const isActive = view === itemView;
-          return (
-            <button
-              key={itemView}
-              type="button"
-              className="app-nav-item"
-              onClick={() => onSelectView(itemView)}
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                gap: 5,
-                padding: "11px 0",
-                width: "100%",
-                border: "none",
-                borderLeft: `2px solid ${isActive ? "var(--acc)" : "transparent"}`,
-                background: isActive ? "var(--panel2)" : "transparent",
-                color: isActive ? "var(--acc)" : "var(--dim)",
-                cursor: "pointer",
-              }}
-            >
-              <span style={{ position: "relative" }}>
-                <Icon size={18} />
-                {itemView === "review" && reviewBadgeCount > 0 && (
-                  <span
-                    style={{
-                      position: "absolute",
-                      top: -4,
-                      right: -8,
-                      minWidth: 14,
-                      height: 14,
-                      borderRadius: 7,
-                      background: "var(--warn)",
-                      color: "var(--on-acc)",
-                      font: "600 8.5px var(--font-mono)",
-                      display: "grid",
-                      placeItems: "center",
-                      padding: "0 3px",
-                    }}
-                  >
-                    {reviewBadgeCount}
+        {[NAV_ITEMS.slice(0, 4), NAV_ITEMS.slice(4)].map((group, index) => (
+          <div
+            key={index}
+            className={index === 0 ? "nav-primary" : "nav-extra"}
+            data-open={openMenu === "more"}
+          >
+            {group.map(({ view: itemView, icon: Icon, labelKey }) => {
+              const isActive = view === itemView;
+              return (
+                <button
+                  key={itemView}
+                  type="button"
+                  className="app-nav-item"
+                  aria-current={isActive ? "page" : undefined}
+                  aria-label={t(labelKey)}
+                  onClick={() => {
+                    setOpenMenu(null);
+                    onSelectView(itemView);
+                  }}
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    gap: 5,
+                    padding: "11px 0",
+                    width: "100%",
+                    border: "none",
+                    borderLeft: `2px solid ${isActive ? "var(--acc)" : "transparent"}`,
+                    background: isActive ? "var(--panel2)" : "transparent",
+                    color: isActive ? "var(--acc)" : "var(--dim)",
+                    cursor: "pointer",
+                  }}
+                >
+                  <span style={{ position: "relative" }}>
+                    <Icon size={18} />
+                    {itemView === "review" && reviewBadgeCount > 0 && (
+                      <span
+                        style={{
+                          position: "absolute",
+                          top: -4,
+                          right: -8,
+                          minWidth: 14,
+                          height: 14,
+                          borderRadius: 7,
+                          background: "var(--warn)",
+                          color: "var(--on-acc)",
+                          font: "600 8.5px var(--font-mono)",
+                          display: "grid",
+                          placeItems: "center",
+                          padding: "0 3px",
+                        }}
+                      >
+                        {reviewBadgeCount}
+                      </span>
+                    )}
                   </span>
-                )}
-              </span>
-              <span
-                className="app-nav-item-label"
-                style={{ font: "500 8.5px var(--font-mono)", letterSpacing: ".06em" }}
-              >
-                {t(labelKey)}
-              </span>
-            </button>
-          );
-        })}
+                  <span
+                    className="app-nav-item-label"
+                    style={{ font: "500 8.5px var(--font-mono)", letterSpacing: ".06em" }}
+                  >
+                    {t(labelKey)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ))}
+        <button
+          className="nav-more"
+          type="button"
+          aria-expanded={openMenu === "more"}
+          onClick={() => setOpenMenu(openMenu === "more" ? null : "more")}
+        >
+          <span aria-hidden="true">•••</span>
+          {t("navMore")}
+        </button>
       </nav>
+      {openMenu === "more" && (
+        <button
+          type="button"
+          className="nav-shade"
+          aria-label={t("navMore")}
+          onClick={() => setOpenMenu(null)}
+        />
+      )}
 
       <div
         className="app-main-wrap"
@@ -401,6 +431,7 @@ export function AppShell(
 
             <button
               type="button"
+              className="header-fuel"
               onClick={() => onSelectView("fuel")}
               style={{
                 display: "inline-flex",
@@ -587,7 +618,11 @@ export function AppShell(
           </p>
         )}
 
-        <main className="app-main" style={{ flex: 1, overflow: "auto", padding: "20px 22px 26px" }}>
+        <main
+          key={view}
+          className="app-main"
+          style={{ flex: 1, overflow: "auto", padding: "20px 22px 26px" }}
+        >
           <div
             className="app-main-content"
             style={{ width: "100%", maxWidth: 1180, margin: "0 auto" }}
