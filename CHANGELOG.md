@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.19.1](https://github.com/iumalabs/odograph/compare/v1.19.0...v1.19.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **auth:** make the header Sign in button focus the form ([#306](https://github.com/iumalabs/odograph/issues/306)) ([280f230](https://github.com/iumalabs/odograph/commit/280f230028f016385c0ecf6a39a8b5d21e26f565))
+
 ## [1.19.0](https://github.com/iumalabs/odograph/compare/v1.18.2...v1.19.0) (2026-12-20)
 
 
