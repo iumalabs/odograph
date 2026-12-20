@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties, ReactNode, Ref } from "react";
 import { t } from "../i18n/strings";
 
 type MagicLinkOutcome = "ok" | "error" | "linked" | null;
@@ -6,6 +6,7 @@ type OidcOutcome = "ok" | "error" | "linked" | null;
 type OidcProvider = "google" | "cloudflare" | null;
 
 type SignInCardProps = {
+  emailInput: Ref<HTMLInputElement>;
   email: string;
   onEmailChange: (value: string) => void;
   onSignUpPasskey: () => void;
@@ -30,7 +31,7 @@ const inputStyle: CSSProperties = {
   padding: "11px 12px",
   color: "var(--fg)",
   font: "500 14px var(--font-ui)",
-  outline: "none",
+  outlineColor: "var(--acc)",
   width: "100%",
   boxSizing: "border-box",
 };
@@ -137,6 +138,7 @@ export function SignInCard(props: SignInCardProps) {
             {t("emailLabel")}
           </span>
           <input
+            ref={props.emailInput}
             type="email"
             value={email}
             onChange={(event) => onEmailChange(event.target.value)}

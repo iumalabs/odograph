@@ -8,6 +8,28 @@ import { addVehicle, t, vehicleCard } from "../support/app.ts";
 // are genuinely tenant-isolated (constitution Principle I).
 
 test.describe("sign-out screen", () => {
+  for (const width of [1589, 390]) {
+    test(`header Sign in focuses the form from landing and docs at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 790 });
+      await page.goto("/");
+      const header = page.getByRole("banner");
+      const signIn = header.getByRole("button", { name: t("landingSignInButton"), exact: true });
+      const email = page.getByLabel(t("emailLabel"));
+      await expect(signIn).toBeInViewport({ ratio: 1 });
+      await signIn.click();
+      await expect(email).toBeFocused();
+      await expect(email).toBeInViewport({ ratio: 1 });
+      await expect(email).toHaveCSS("outline-style", "solid");
+      await email.fill("visitor@example.invalid");
+      await header.getByRole("button", { name: t("landingDocsLink") }).click();
+      await expect(email).toHaveCount(0);
+      await signIn.click();
+      await expect(email).toBeFocused();
+      await expect(email).toBeInViewport({ ratio: 1 });
+      await expect(email).toHaveValue("visitor@example.invalid");
+    });
+  }
+
   test("shows every real sign-in entry point", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByLabel(t("emailLabel"))).toBeVisible();

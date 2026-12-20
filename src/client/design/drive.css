@@ -502,3 +502,28 @@
     grid-template-columns: repeat(2,minmax(0,1fr))!important;
   }
 }
+
+#sign-in input:focus {
+  outline: 2px solid var(--acc);
+  outline-offset: 3px;
+}
+#sign-in {
+  scroll-margin-block: 16px;
+}
+@media (max-width: 640px) {
+  .landing-header {
+    height: auto !important;
+    flex-wrap: wrap;
+    padding: 12px 14px !important;
+  }
+  .landing-header > div:last-child {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .landing-header button {
+    white-space: nowrap;
+  }
+  #sign-in input {
+    font-size: 16px !important;
+  }
+}
