@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Logo } from "./Logo";
 import { SignInCard } from "./SignInCard";
 import { HelpView } from "./HelpView";
@@ -28,11 +29,8 @@ type LandingPageProps = {
 
 const SIGN_IN_SECTION_ID = "sign-in";
 
-function scrollToSignIn() {
-  document.getElementById(SIGN_IN_SECTION_ID)?.scrollIntoView({ behavior: "smooth" });
-}
-
 const docsLinkStyle = {
+  background: "transparent",
   font: "500 11.5px var(--font-ui)",
   color: "var(--dim)",
   border: "1px solid var(--line)",
@@ -57,11 +55,24 @@ export function LandingPage(props: LandingPageProps) {
   // Renders HelpView in place instead of opening an external link (specs/057 research.md Decision
   // 3) — reuses LandingPage's own header rather than a new signed-out "guest shell" chrome.
   const [showDocs, setShowDocs] = useState(false);
+  const emailInput = useRef<HTMLInputElement>(null);
+
+  function focusSignIn() {
+    // Keep focus in the click handler so mobile browsers can open the keyboard.
+    if (showDocs) flushSync(() => setShowDocs(false));
+    emailInput.current?.focus({ preventScroll: true });
+    document.getElementById(SIGN_IN_SECTION_ID)?.scrollIntoView({
+      block: "nearest",
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
+  }
+
   const docSections = language === "ru" ? docsRu : docsEn;
 
   return (
     <div style={{ minHeight: "100vh", background: "var(--bg)", color: "var(--fg)" }}>
       <header
+        className="landing-header"
         style={{
           height: 64,
           display: "flex",
@@ -120,7 +131,7 @@ export function LandingPage(props: LandingPageProps) {
           </button>
           <button
             type="button"
-            onClick={scrollToSignIn}
+            onClick={focusSignIn}
             style={{
               display: "flex",
               alignItems: "center",
@@ -217,7 +228,7 @@ export function LandingPage(props: LandingPageProps) {
               </div>
 
               <div id={SIGN_IN_SECTION_ID}>
-                <SignInCard {...props} />
+                <SignInCard {...props} emailInput={emailInput} />
               </div>
             </div>
           </div>
