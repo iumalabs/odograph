@@ -46,6 +46,7 @@ describe("buildServerMonitoringConfig (specs/054-error-monitoring)", () => {
         data: { secret: "should-not-leak" },
         headers: {
           Cookie: "session=abc123",
+          "X-Telegram-Bot-Api-Secret-Token": "private",
           Authorization: "Bearer abc123",
           "content-type": "application/json",
         },
@@ -59,8 +60,46 @@ describe("buildServerMonitoringConfig (specs/054-error-monitoring)", () => {
     expect(scrubbed.request.url).toBe("https://odograph.dev/api/v1/vehicles");
     expect(scrubbed.request.cookies).toBeUndefined();
     expect(scrubbed.request.data).toBeUndefined();
+    expect(scrubbed.request.headers["X-Telegram-Bot-Api-Secret-Token"]).toBeUndefined();
     expect(scrubbed.request.headers.Cookie).toBeUndefined();
     expect(scrubbed.request.headers.Authorization).toBeUndefined();
     expect(scrubbed.request.headers["content-type"]).toBe("application/json");
+  });
+
+  it("filters Telegram URLs and credentials without suppressing unrelated hosts", () => {
+    const config = buildServerMonitoringConfig({ ...env, TELEGRAM_BOT_TOKEN: "123:example" });
+    for (
+      const url of [
+        "https://api.telegram.org/file/bot123/photos/1.jpg",
+        "https://API.TELEGRAM.ORG:443/bot123/getFile",
+        "/bot123:example/sendMessage",
+        "/bot123%3Aexample/sendMessage",
+      ]
+    ) {
+      expect(config.beforeBreadcrumb!({ data: { url } }, {})).toBeNull();
+      expect(
+        config.beforeSendTransaction!({
+          type: "transaction",
+          spans: [{
+            data: {},
+            description: "POST " + url,
+            span_id: "1",
+            trace_id: "2",
+            start_timestamp: 1,
+          }],
+        }, {}),
+      ).toBeNull();
+      expect(config.beforeSend!({ type: undefined, message: "GET " + url }, {})).toBeNull();
+    }
+    for (
+      const url of [
+        "https://api.telegram.org.example.com/",
+        "https://example.com/api.telegram.org",
+        "https://notapi.telegram.org/",
+      ]
+    ) {
+      const crumb = { data: { url } };
+      expect(config.beforeBreadcrumb!(crumb, {})).toBe(crumb);
+    }
   });
 });

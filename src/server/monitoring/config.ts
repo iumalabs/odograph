@@ -39,7 +39,25 @@ function scrubEvent(event: ScrubbableEvent): ScrubbableEvent {
   return event;
 }
 
-export function buildServerMonitoringConfig(env: Env): CloudflareOptions {
+export function buildServerMonitoringConfig(
+  env: Env & { TELEGRAM_BOT_TOKEN?: string },
+): CloudflareOptions {
+  // Span descriptions can contain a method followed by a URL. The token may also appear
+  // on its own, e.g. in a relative path after the SDK has split the URL into attributes.
+  function containsTelegramData(value: unknown): boolean {
+    const text = JSON.stringify(value);
+    const token = env.TELEGRAM_BOT_TOKEN;
+    if (token && (text.includes(token) || text.includes(encodeURIComponent(token)))) return true;
+    for (const [url] of text.matchAll(/https?:\/\/[^\s"<>]+/gi)) {
+      try {
+        if (new URL(url).hostname === "api.telegram.org") return true;
+      } catch {
+        // Ignore malformed URL fragments in free text.
+      }
+    }
+    return false;
+  }
+
   return {
     dsn: FLIGHTDECK_DSN,
     environment: env.ENVIRONMENT,
@@ -63,9 +81,8 @@ export function buildServerMonitoringConfig(env: Env): CloudflareOptions {
       },
     },
     // Telegram file and bot URLs contain credentials. Never export their traces or breadcrumbs.
-    beforeBreadcrumb: (crumb) => JSON.stringify(crumb).includes("api.telegram.org") ? null : crumb,
-    beforeSendTransaction: (event) =>
-      JSON.stringify(event).includes("api.telegram.org") ? null : event,
-    beforeSend: (event) => scrubEvent(event),
+    beforeBreadcrumb: (crumb) => containsTelegramData(crumb) ? null : crumb,
+    beforeSendTransaction: (event) => containsTelegramData(event) ? null : event,
+    beforeSend: (event) => containsTelegramData(event) ? null : scrubEvent(event),
   };
 }
