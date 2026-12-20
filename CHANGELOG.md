@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.20.0](https://github.com/iumalabs/odograph/compare/v1.19.1...v1.20.0) (2026-12-20)
+
+
+### Features
+
+* **ui:** add a shared footer with release, license and source links ([#308](https://github.com/iumalabs/odograph/issues/308)) ([f9bc0b9](https://github.com/iumalabs/odograph/commit/f9bc0b92bda2aceae126429281f623ea5c78d123))
+
 ## [1.19.1](https://github.com/iumalabs/odograph/compare/v1.19.0...v1.19.1) (2026-12-20)
 
 
