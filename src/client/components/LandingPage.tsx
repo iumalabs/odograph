@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { AppFooter } from "./AppFooter";
 import { Logo } from "./Logo";
 import { SignInCard } from "./SignInCard";
 import { HelpView } from "./HelpView";
@@ -70,7 +71,7 @@ export function LandingPage(props: LandingPageProps) {
   const docSections = language === "ru" ? docsRu : docsEn;
 
   return (
-    <div style={{ minHeight: "100vh", background: "var(--bg)", color: "var(--fg)" }}>
+    <div className="landing-page" style={{ background: "var(--bg)", color: "var(--fg)" }}>
       <header
         className="landing-header"
         style={{
@@ -233,6 +234,7 @@ export function LandingPage(props: LandingPageProps) {
             </div>
           </div>
         )}
+      <AppFooter />
     </div>
   );
 }
