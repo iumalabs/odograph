@@ -3854,3 +3854,58 @@ export async function getAccountProfile(
     linkedEmails: magicLinks.results.map((row) => row.email),
   };
 }
+
+export type ScanValues = { odometer: number | null; volume: number | null; cost: number | null };
+
+export async function startFuelScan(db: D1Database, ctx: TenantContext, vehicleId: string) {
+  if (!await findVehicleById(db, ctx, vehicleId)) return null;
+  const id = crypto.randomUUID();
+  await db.prepare(`INSERT INTO fuel_scans(id,user_id,vehicle_id,expires)
+ VALUES(?,?,?,unixepoch()+600) ON CONFLICT(user_id) DO UPDATE SET
+ id=excluded.id,vehicle_id=excluded.vehicle_id,expires=excluded.expires,
+ chat=NULL,attempts=0,odometer=NULL,volume=NULL,cost=NULL`).bind(id, ctx.userId, vehicleId).run();
+  return id;
+}
+
+export function readFuelScan(db: D1Database, ctx: TenantContext, vehicleId: string) {
+  return db.prepare(
+    "SELECT odometer,volume,cost FROM fuel_scans WHERE user_id=? AND vehicle_id=? AND expires>unixepoch()",
+  ).bind(ctx.userId, vehicleId).first<ScanValues>();
+}
+
+export function endFuelScan(db: D1Database, ctx: TenantContext, vehicleId: string) {
+  return db.prepare("DELETE FROM fuel_scans WHERE user_id=? AND vehicle_id=?").bind(
+    ctx.userId,
+    vehicleId,
+  ).run();
+}
+
+export function expireFuelScans(db: D1Database) {
+  return db.prepare("DELETE FROM fuel_scans WHERE expires<=unixepoch()").run();
+}
+
+// Claim the single-use deep link atomically. A chat can feed only one draft.
+export async function claimFuelScan(db: D1Database, id: string, chat: string) {
+  const result = await db.batch([
+    db.prepare(
+      "DELETE FROM fuel_scans WHERE chat=? AND EXISTS(SELECT 1 FROM fuel_scans WHERE id=? AND chat IS NULL AND expires>unixepoch())",
+    ).bind(chat, id),
+    db.prepare("UPDATE fuel_scans SET chat=? WHERE id=? AND chat IS NULL AND expires>unixepoch()")
+      .bind(chat, id),
+  ]);
+  return result[1]?.meta.changes === 1;
+}
+
+export function reserveFuelPhoto(db: D1Database, chat: string) {
+  return db.prepare(
+    `UPDATE fuel_scans SET attempts=attempts+1 WHERE chat=? AND expires>unixepoch() AND attempts<6
+ RETURNING id,(SELECT odometer_unit FROM vehicles WHERE vehicles.id=fuel_scans.vehicle_id) AS unit`,
+  ).bind(chat).first<{ id: string; unit: "km" | "mi" }>();
+}
+
+export function mergeFuelPhoto(db: D1Database, id: string, values: ScanValues) {
+  return db.prepare(
+    `UPDATE fuel_scans SET odometer=coalesce(?,odometer),volume=coalesce(?,volume),cost=coalesce(?,cost)
+ WHERE id=? AND expires>unixepoch()`,
+  ).bind(values.odometer, values.volume, values.cost, id).run();
+}

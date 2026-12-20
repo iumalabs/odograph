@@ -31,7 +31,7 @@ describe("buildServerMonitoringConfig (specs/054-error-monitoring)", () => {
     expect(config.dataCollection?.httpBodies).toEqual([]);
     expect(config.dataCollection?.userInfo).toBe(false);
     expect(config.dataCollection?.httpHeaders?.request).toEqual({
-      deny: ["cookie", "authorization"],
+      deny: ["cookie", "authorization", "x-telegram-bot-api-secret-token"],
     });
   });
 

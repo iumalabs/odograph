@@ -27,7 +27,10 @@ function scrubEvent(event: ScrubbableEvent): ScrubbableEvent {
     const headers = event.request.headers;
     if (headers) {
       for (const key of Object.keys(headers)) {
-        if (key.toLowerCase() === "cookie" || key.toLowerCase() === "authorization") {
+        if (
+          key.toLowerCase() === "cookie" || key.toLowerCase() === "authorization" ||
+          key.toLowerCase() === "x-telegram-bot-api-secret-token"
+        ) {
           delete headers[key];
         }
       }
@@ -55,10 +58,14 @@ export function buildServerMonitoringConfig(env: Env): CloudflareOptions {
       cookies: false,
       httpBodies: [],
       httpHeaders: {
-        request: { deny: ["cookie", "authorization"] },
+        request: { deny: ["cookie", "authorization", "x-telegram-bot-api-secret-token"] },
         response: { deny: ["set-cookie"] },
       },
     },
+    // Telegram file and bot URLs contain credentials. Never export their traces or breadcrumbs.
+    beforeBreadcrumb: (crumb) => JSON.stringify(crumb).includes("api.telegram.org") ? null : crumb,
+    beforeSendTransaction: (event) =>
+      JSON.stringify(event).includes("api.telegram.org") ? null : event,
     beforeSend: (event) => scrubEvent(event),
   };
 }

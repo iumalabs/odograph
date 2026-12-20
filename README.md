@@ -94,6 +94,8 @@ named `[env.preview]`/`[env.production]` bindings explicitly; see vite.config.ts
 typecheck`. There is no `deploy` task runnable from a laptop — see
 [Environments](#environments) and [docs/deployment.md](docs/deployment.md).
 
+See [Telegram fuel photos](docs/telegram-fuel.md) for optional bot setup and review steps.
+
 ## License
 
 [GNU AGPL-3.0](LICENSE).

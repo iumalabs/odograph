@@ -1,3 +1,5 @@
+import { fuelScans } from "./routes/v1/fuel-scans";
+import { expireFuelScans } from "./db/repository";
 import * as Sentry from "@sentry/cloudflare";
 import { Hono } from "hono";
 import { health } from "./routes/v1/health";
@@ -38,6 +40,7 @@ app.use("*", async (c, next) => {
   applySecurityHeaders(c.res.headers);
 });
 
+app.route("/api/v1/fuel-scans", fuelScans);
 app.route("/api/v1/health", health);
 app.route("/api/v1/_dev/session", devSession);
 app.route("/api/v1/_dev/magic-link-token", devMagicLink);
@@ -121,6 +124,7 @@ const handler = {
   ) => {
     await evaluateAllReminders(env);
     await evaluateAllDocumentReminders(env);
+    await expireFuelScans(env.DB);
   },
 } satisfies ExportedHandler<Env>;
 
