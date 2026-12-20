@@ -23,7 +23,7 @@ import {
 import { useTheme } from "../theme";
 import { t, useLanguage } from "../i18n/strings";
 import type { StringKey } from "../i18n/strings";
-import { APP_VERSION } from "../version";
+import { AppFooter } from "./AppFooter";
 
 export type AppView =
   | "garage"
@@ -169,17 +169,6 @@ export function AppShell(
       >
         <span className="app-nav-logo">
           <Logo size={32} withWordmark />
-        </span>
-        <span
-          className="app-nav-version"
-          style={{
-            font: "500 8.5px var(--font-mono)",
-            color: "var(--dim)",
-            letterSpacing: ".04em",
-            marginTop: -12,
-          }}
-        >
-          v{APP_VERSION}
         </span>
         {[NAV_ITEMS.slice(0, 4), NAV_ITEMS.slice(4)].map((group, index) => (
           <div
@@ -618,18 +607,19 @@ export function AppShell(
           </p>
         )}
 
-        <main
+        <div
           key={view}
           className="app-main"
           style={{ flex: 1, overflow: "auto", padding: "20px 22px 26px" }}
         >
-          <div
+          <main
             className="app-main-content"
             style={{ width: "100%", maxWidth: 1180, margin: "0 auto" }}
           >
             {children}
-          </div>
-        </main>
+          </main>
+          <AppFooter />
+        </div>
       </div>
 
       {toast !== null && (

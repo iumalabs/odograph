@@ -39,8 +39,7 @@
     overflow-x: auto;
   }
 
-  .app-nav-logo,
-  .app-nav-version {
+  .app-nav-logo {
     display: none !important;
   }
 

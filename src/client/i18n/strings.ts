@@ -8,6 +8,9 @@ import { useSyncExternalStore } from "react";
 // key, not a literal.
 
 const en = {
+  footerRelease: "Release notes",
+  footerSource: "Source code",
+  footerIssue: "Report a bug",
   navMore: "More",
   quickFuel: "Fill up",
   quickService: "Service",
@@ -327,6 +330,9 @@ const en = {
 } as const;
 
 const ru = {
+  footerRelease: "Что нового",
+  footerSource: "Исходный код",
+  footerIssue: "Сообщить об ошибке",
   navMore: "Ещё",
   quickFuel: "Заправить",
   quickService: "Сервис",
