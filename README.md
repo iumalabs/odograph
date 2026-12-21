@@ -1,101 +1,88 @@
-# Odograph
+<h1 align="center">
+  <img src="docs/icons/odograph.svg" alt="" width="54" height="54"><br>
+  Odograph
+</h1>
 
-[![CI](https://github.com/iumalabs/odograph/actions/workflows/ci.yml/badge.svg)](https://github.com/iumalabs/odograph/actions/workflows/ci.yml)
-[![E2E](https://github.com/iumalabs/odograph/actions/workflows/e2e.yml/badge.svg)](https://github.com/iumalabs/odograph/actions/workflows/e2e.yml)
-[![Deploy Production](https://github.com/iumalabs/odograph/actions/workflows/deploy-production.yml/badge.svg)](https://github.com/iumalabs/odograph/actions/workflows/deploy-production.yml)
-[![Production](https://img.shields.io/website?url=https%3A%2F%2Fodograph.iuma.dev&label=production)](https://odograph.iuma.dev)
-[![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)](https://developers.cloudflare.com/workers/)
-[![License: AGPL v3](https://img.shields.io/github/license/iumalabs/odograph)](LICENSE)
-[![Open issues](https://img.shields.io/github/issues/iumalabs/odograph)](https://github.com/iumalabs/odograph/issues)
-[![Last commit](https://img.shields.io/github/last-commit/iumalabs/odograph)](https://github.com/iumalabs/odograph/commits/main)
+<p align="center">
+  An open-source logbook for fuel, maintenance and vehicle expenses.<br>
+  <a href="https://odograph.iuma.dev"><strong>Open Odograph</strong></a> ·
+  <a href="docs/self-hosting.md">Self-host</a> ·
+  <a href="docs/telegram-fuel.md">Connect Telegram</a> ·
+  <a href="#local-development">Run locally</a>
+</p>
 
-Odograph is an open-source, self-hostable vehicle maintenance tracker — an alternative to
-[LubeLogger](https://github.com/hargata/lubelogger) built on the Cloudflare stack (Workers, D1, R2,
-KV).
+<p align="center">
+  <a href="https://github.com/iumalabs/odograph/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/iumalabs/odograph/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/iumalabs/odograph/actions/workflows/e2e.yml"><img alt="Scheduled browser tests" src="https://github.com/iumalabs/odograph/actions/workflows/e2e.yml/badge.svg"></a>
+  <a href="https://github.com/iumalabs/odograph/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/iumalabs/odograph?color=14806a"></a>
+  <a href="LICENSE"><img alt="GNU AGPL v3" src="https://img.shields.io/badge/license-AGPL--3.0-14806a"></a>
+</p>
 
-> **E2E badge note:** runs on a daily schedule (03:00 UTC) rather than per-PR/per-merge — see
-> [Status](#status) below. It reflects the last scheduled (or manually dispatched) run, not
-> necessarily the current `main` commit.
+![Odograph dashboard with odometer, six months of expenses, reminders and recent activity](docs/screenshots/dashboard.png)
 
-## Status
+Keep a separate history for each vehicle. Check the cost per kilometre or mile, see which jobs are
+coming up and download a PDF service history. Odograph runs in the browser and can be installed as a
+PWA. The interface is available in English and Russian.
 
-Early-stage, spec-driven development. `CI` (fmt/lint/typecheck/test/build) and `CodeQL` gate every
-pull request; `E2E` (Playwright) is intentionally _not_ PR-blocking — it runs on a daily schedule
-instead, so its own flakiness can't hold up unrelated work. This is a provisional call: if
-regressions that E2E would have caught start landing on `main` with any frequency, it goes back to
-gating PRs.
+## In the garage
 
-See [`.specify/memory/constitution.md`](.specify/memory/constitution.md) for the non-negotiable
-project rules and locked product decisions, and [`docs/`](docs/) for architecture and deployment
-docs as they land.
+|                                                       | What you can do                                                                         |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| <img src="docs/icons/fuel.svg" width="22" alt="">     | **Fuel** — Log a fill-up, track consumption and attach a receipt.                       |
+| <img src="docs/icons/bell.svg" width="22" alt="">     | **Reminders** — Schedule maintenance by date or odometer reading.                       |
+| <img src="docs/icons/planner.svg" width="22" alt="">  | **Planner** — Estimate costs, flag urgent work and move jobs from idea to completion.   |
+| <img src="docs/icons/document.svg" width="22" alt=""> | **Documents** — Store insurance, registration and inspection records with expiry dates. |
 
-## Stack
+![Light theme maintenance planner with jobs grouped by stage](docs/screenshots/planner.png)
 
-- **Runtime**: Cloudflare Workers (`workerd`)
-- **API**: [Hono](https://hono.dev/), versioned under `/api/v1`
-- **Client**: React SPA ([Vite](https://vite.dev/)), served via Workers Static Assets, built as a
-  PWA
-- **Data**: D1 (relational), R2 (attachments), KV (sessions / settings cache)
-- **Scheduled work**: Cron Triggers
-- **E2E**: [Playwright](https://playwright.dev/)
-- **Toolchain**: [Deno](https://deno.com/) — package manager (`npm:` specifiers in `deno.json`, no
-  `package.json`), task runner, `fmt`, `lint`, `test`. Never a runtime dependency inside deployed
-  Worker code, which still runs on `workerd` — Deno only resolves/runs dependencies during
-  development, build, and CI.
+## On your phone
 
-## Development process
+Record a fill-up at the pump. If you lose connectivity, queued edits sync when you reconnect. With
+the optional [Telegram bot](docs/telegram-fuel.md), start a draft in Fuel and send photos of the
+odometer and pump or receipt. Review the readings in Odograph before saving.
 
-This project is built with [GitHub Spec Kit](https://github.com/github/spec-kit) (Spec-Driven
-Development). Every change to product behavior goes through:
+<p align="center">
+  <img src="docs/screenshots/mobile.png" width="40%" alt="Mobile dashboard in light mode with running costs and reminders">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/fuel.png" width="40%" alt="Mobile fill-up form in dark mode with fuel history">
+</p>
 
-```
-/speckit-specify → /speckit-plan → /speckit-tasks → /speckit-analyze → /speckit-implement
-```
+All screenshots use sample records from a local instance.
 
-`/speckit-analyze` is a mandatory gate before implementation. Dependency bumps, formatting, docs
-edits, CI config, and pure bugfixes (no behavior change vs. an existing spec) may be committed
-directly — see [CONTRIBUTING.md](CONTRIBUTING.md) for the full policy.
+## Local development
 
-Specs, plans, and tasks for each feature live under `specs/<NNN>-<slug>/`, generated and maintained
-by the Spec Kit skills in `.claude/skills/`.
-
-## Environments
-
-| Environment | Trigger            | URL                                                |
-| ----------- | ------------------ | -------------------------------------------------- |
-| Preview     | every pull request | per-PR `*.workers.dev` URL, posted as a PR comment |
-| Production  | merge to `main`    | `https://odograph.iuma.dev`                        |
-
-All deploys happen through GitHub Actions — see [docs/deployment.md](docs/deployment.md). There is
-no local `wrangler deploy` path to either environment.
-
-Want to run your own instance instead of contributing to this one? See
-[docs/self-hosting.md](docs/self-hosting.md) (plain `wrangler` from your own machine, no GitHub
-Actions required) and [docs/backup-restore.md](docs/backup-restore.md).
-
-## Getting started
-
-Requires [Deno](https://deno.com/) 2.x — the project's sole package manager and task runner.
-Dependencies (Vite, Wrangler, React, etc.) are declared as `npm:` specifiers in `deno.json` and
-resolved into a Deno-managed `node_modules/` — there is no `package.json`.
+Install [Deno 2.x](https://deno.com/). From the repository root, run the following commands.
 
 ```sh
-deno install          # resolves dependencies into node_modules/
-deno task cf-typegen  # generates worker-configuration.d.ts (no postinstall hook under Deno)
-deno task dev          # vite dev — local Worker + client, hot reload
-deno task check         # fmt --check + lint + typecheck + test, same as CI runs
+deno install
+deno task cf-typegen
+deno task migrate:local
+deno task dev
 ```
 
-Other useful tasks: `deno task build` (a locally-oriented build using wrangler.toml's default
-top-level bindings — CI uses `build:preview`/`build:production` instead, which resolve Wrangler's
-named `[env.preview]`/`[env.production]` bindings explicitly; see vite.config.ts), `deno task test`
-(Vitest against the real Workers runtime via `@cloudflare/vitest-pool-workers`),
-`deno task
-typecheck`. There is no `deploy` task runnable from a laptop — see
-[Environments](#environments) and [docs/deployment.md](docs/deployment.md).
+Open the local URL printed by Vite. Use `deno task check` for formatting, lint, type checking and
+the Vitest suite. Run `deno task build` to build the client and Worker.
 
-See [Telegram fuel photos](docs/telegram-fuel.md) for optional bot setup and review steps.
+The [React](https://react.dev/) client and [Hono](https://hono.dev/) API under `/api/v1` share a
+[Cloudflare Worker](https://developers.cloudflare.com/workers/). D1 stores records, R2 holds files
+and KV caches sessions. Cron Triggers evaluate reminders. Telegram photo recognition uses Workers
+AI.
+
+## Contributing and releases
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) for the [Spec Kit](https://github.com/github/spec-kit)
+workflow and the exceptions for bug fixes and documentation. See the
+[project principles](.specify/memory/constitution.md) and [feature specifications](specs/).
+
+- CI and CodeQL run on pull requests. Same-repository PRs also get a preview URL in a comment.
+- [Playwright tests](https://github.com/iumalabs/odograph/actions/workflows/e2e.yml) run daily at
+  15:00 UTC or on manual dispatch. The E2E badge reflects the most recent run.
+- Merging a release PR creates a version tag and triggers the
+  [production deployment](docs/deployment.md).
+
+For a private instance, follow the [self-hosting guide](docs/self-hosting.md) and
+[backup and restore instructions](docs/backup-restore.md).
 
 ## License
 
-[GNU AGPL-3.0](LICENSE).
+[GNU Affero General Public License v3.0](LICENSE)
