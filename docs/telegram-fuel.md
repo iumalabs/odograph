@@ -23,12 +23,21 @@ After pairing, select **Allow service entries** in Fuel. This is off by default 
 `/service` or `/repair`, then describe the work. The date defaults to today in your linked time
 zone. Tap **Date** to change it. Mileage, total, notes and who performed the work are optional.
 Select an optional field and tap **Clear** to remove it. You can send a service invoice photo after
-starting the service draft to read the total and odometer. Scans do not attach the original photo to
-the record.
+starting the service draft to read the total and odometer.
 
 Review and save to the service journal. Finish or cancel the current draft before switching between
 fuel and service. **Disable service entries** discards a pending service draft and leaves fuel
 logging available. The same photo limits and draft expiry apply to both operations.
+
+## Keep photos with a record
+
+Once all required fields are present, the reply keyboard offers **Save without photos** and **Save
+with photos (N)**. Check the count before saving. The second option attaches all photos from this
+draft, including photos without recognized readings. Up to six distinct Telegram photo IDs are
+accepted per draft. A newer scan or edit replaces the previous confirmation buttons.
+
+Open the saved record in Odograph to view the attachments. If a download fails, retry or save
+without photos. Deleting the record deletes its attachments. This feature requires a linked chat.
 
 ## One-time web import
 
@@ -41,7 +50,7 @@ fields and save. Keep the single-use link private. This mode grants no permissio
 1. Create a dedicated bot using BotFather. Use separate bots in preview and production. Set the
    Worker secrets `TELEGRAM_BOT_NAME` (username without @), `TELEGRAM_BOT_TOKEN` and
    `TELEGRAM_WEBHOOK_SECRET` (an independent random value, for example 32 random bytes in hex).
-2. Apply migrations through 0025 and release via the [deployment workflow](deployment.md). The
+2. Apply migrations through 0026 and release via the [deployment workflow](deployment.md). The
    preview and production configurations include the AI binding. The local development configuration
    leaves AI disconnected. Without the binding or bot settings, the import controls stay hidden.
 3. Register the public HTTPS endpoint with
@@ -74,8 +83,12 @@ if (!(await response.json()).ok) throw Error("Webhook registration failed")
 
 Telegram receives the originals. The Worker sends Telegram JPEGs up to 4 MiB to
 [Workers AI Llama 4 Scout](https://developers.cloudflare.com/workers-ai/models/llama-4-scout-17b-16e-instruct/).
-Inference can incur charges. Odograph stores no scan images. D1 stores the pairing challenge and
-code temporarily, a hash of the chat ID, user and vehicle references, display preferences, rate
-counters and temporary draft values. Confirmed links persist until disconnected or the user or
-vehicle is deleted. Update IDs for replay protection expire after two days. The daily job removes
-expired data. Telegram chat history is independent.
+Inference can incur charges. A linked draft holds temporary Telegram file IDs in D1. Only **Save
+with photos** downloads the JPEGs again for private R2 storage. The Worker checks the file signature
+and size and strips EXIF before upload. D1 tracks pending object keys so the daily job can clean up
+interrupted uploads after one hour. One-time web imports never retain photos.
+
+D1 stores the pairing challenge and code temporarily, a hash of the chat ID, user and vehicle
+references, display preferences, rate counters and temporary draft values. Confirmed links persist
+until disconnected or the user or vehicle is deleted. Update IDs for replay protection expire after
+two days. The daily job removes expired data. Telegram chat history is independent.

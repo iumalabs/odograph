@@ -4066,18 +4066,76 @@ function telegramGuardParams(link: TelegramLink, service: boolean) {
   ];
 }
 
+export type TelegramUpload = {
+  recordId: string;
+  files: { id: string; r2Key: string; size: number }[];
+};
+
+// Register object keys before writing to R2. A successful save removes the marker in the
+// record transaction, so cleanup can safely distinguish interrupted uploads from saved ones.
+export function stageTelegramUpload(db: D1Database, upload: TelegramUpload) {
+  return db.prepare(
+    "INSERT INTO telegram_uploads(record_id,object_keys,expires) VALUES(?,?,unixepoch()+3600)",
+  )
+    .bind(upload.recordId, JSON.stringify(upload.files.map((f) => f.r2Key))).run();
+}
+
+export async function abandonedTelegramUploads(db: D1Database, recordId?: string) {
+  const rows =
+    await (recordId
+      ? db.prepare("SELECT record_id,object_keys FROM telegram_uploads WHERE record_id=?").bind(
+        recordId,
+      )
+      : db.prepare(
+        "SELECT record_id,object_keys FROM telegram_uploads WHERE expires<=unixepoch() ORDER BY expires LIMIT 100",
+      )).all<{ record_id: string; object_keys: string }>();
+  return rows.results.map((row) => ({
+    id: row.record_id,
+    keys: JSON.parse(row.object_keys) as string[],
+  }));
+}
+export function forgetTelegramUploads(db: D1Database, ids: string[]) {
+  return db.prepare(
+    "DELETE FROM telegram_uploads WHERE record_id IN (SELECT value FROM json_each(?))",
+  ).bind(JSON.stringify(ids)).run();
+}
+
+function telegramAttachments(
+  db: D1Database,
+  link: TelegramLink,
+  service: boolean,
+  upload: TelegramUpload,
+  now: string,
+) {
+  const query = service
+    ? `INSERT INTO service_record_attachments(id,tenant_id,service_record_id,r2_key,content_type,size,created_at)
+ SELECT ?,tenant_id,id,?,'image/jpeg',?,? FROM service_records WHERE id=? AND tenant_id=?`
+    : `INSERT INTO fuel_record_attachments(id,tenant_id,fuel_record_id,r2_key,content_type,size,created_at)
+ SELECT ?,tenant_id,id,?,'image/jpeg',?,? FROM fuel_records WHERE id=? AND tenant_id=?`;
+  return [
+    ...upload.files.map((file) =>
+      db.prepare(query).bind(file.id, file.r2Key, file.size, now, upload.recordId, link.tenantId)
+    ),
+    db.prepare(`DELETE FROM telegram_uploads WHERE record_id=? AND
+ (EXISTS(SELECT 1 FROM service_records WHERE id=?) OR EXISTS(SELECT 1 FROM fuel_records WHERE id=?))`)
+      .bind(upload.recordId, upload.recordId, upload.recordId),
+  ];
+}
+
 export async function saveTelegramRecord(
   db: D1Database,
   link: TelegramLink,
   input: FuelRecordInput | ServiceRecordInput,
+  upload?: TelegramUpload,
 ) {
-  const id = crypto.randomUUID();
+  const id = upload?.recordId ?? crypto.randomUUID();
   const now = new Date().toISOString();
   const statements = "serviceDate" in input
     ? serviceInsertStatements(db, link, link.vehicleId, id, now, input, link)
     : fuelInsertStatements(db, link, link.vehicleId, id, now, input, link);
   const results = await db.batch([
     ...statements,
+    ...(upload ? telegramAttachments(db, link, "serviceDate" in input, upload, now) : []),
     db.prepare(`UPDATE telegram_fuel SET draft=NULL,draft_until=NULL,version=?
     WHERE user_id=? AND version=? AND (EXISTS(SELECT 1 FROM fuel_records WHERE id=?)
       OR EXISTS(SELECT 1 FROM service_records WHERE id=?))`)
