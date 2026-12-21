@@ -1,16 +1,23 @@
+import { type BotMessage, pairedMessage, type Reply } from "./telegram-fuel";
 import { Hono } from "hono";
 import type { AppEnv } from "../../types";
 import { tenantContext } from "../../middleware/tenant-context";
 import { rateLimitBySession } from "../../auth/rate-limit";
 import { sha256Hex } from "../../auth/session";
 import {
+  acceptTelegramDelivery,
+  challengeTelegram,
   claimFuelScan,
+  confirmTelegram,
   endFuelScan,
   mergeFuelPhoto,
   readFuelScan,
   reserveFuelPhoto,
   type ScanValues,
   startFuelScan,
+  startTelegramPair,
+  telegramStatus,
+  unlinkTelegram,
 } from "../../db/repository";
 
 export const fuelScans = new Hono<AppEnv>();
@@ -25,6 +32,7 @@ fuelScans.get("/vehicle/:id", tenantContext, async (c) => {
   c.header("Cache-Control", "no-store");
   return c.json({
     enabled: configured(c.env),
+    pairing: await telegramStatus(c.env.DB, c.get("tenant")),
     draft: configured(c.env)
       ? await readFuelScan(c.env.DB, c.get("tenant"), c.req.param("id"))
       : null,
@@ -43,6 +51,33 @@ fuelScans.post("/vehicle/:id", tenantContext, rateLimitBySession, async (c) => {
 fuelScans.delete("/vehicle/:id", tenantContext, async (c) => {
   await endFuelScan(c.env.DB, c.get("tenant"), c.req.param("id"));
   return c.body(null, 204);
+});
+
+fuelScans.post("/vehicle/:id/pair", tenantContext, rateLimitBySession, async (c) => {
+  if (c.req.header("X-Odograph") !== "scan") return c.body(null, 403);
+  const db = c.env.DB, ctx = c.get("tenant"), vehicle = c.req.param("id");
+  const body = await c.req.json().catch(() => null);
+  if (body?.action === "unlink") {
+    await unlinkTelegram(db, ctx, vehicle);
+    return c.body(null, 204);
+  }
+  if (!configured(c.env)) return c.body(null, 503);
+  if (body?.action === "confirm" && typeof body.pin === "string" && /^\d{6}$/.test(body.pin)) {
+    return c.body(null, await confirmTelegram(db, ctx, vehicle, body.pin) ? 204 : 400);
+  }
+  if (
+    body?.action !== "pair" || !["USD", "KGS", "EUR", "GBP"].includes(body.currency) ||
+    typeof body.zone !== "string"
+  ) return c.body(null, 400);
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: body.zone });
+  } catch {
+    return c.body(null, 400);
+  }
+  const token = await startTelegramPair(db, ctx, vehicle, body.currency, body.zone);
+  if (!token) return c.body(null, 409);
+  c.header("Cache-Control", "no-store");
+  return c.json({ url: `https://t.me/${c.env.TELEGRAM_BOT_NAME}?start=link_${token}` });
 });
 
 export function parseReading(raw: string, unit: "km" | "mi"): ScanValues {
@@ -105,9 +140,25 @@ async function recognize(env: Bindings, fileId: string, unit: "km" | "mi") {
   return parseReading(output.response, unit);
 }
 
-type Message = { chat: { type: string; id: number }; text?: string; photo?: { file_id: string }[] };
-async function processMessage(env: Bindings, m: Message) {
+async function processMessage(env: Bindings, m: BotMessage): Promise<Reply | string> {
   const chat = await sha256Hex(String(m.chat.id));
+  const pair = m.text?.match(/^\/start link_([a-f0-9-]{36})$/);
+  if (pair) {
+    const pin = await challengeTelegram(env.DB, pair[1]!, chat);
+    const ru = !m.from?.language_code || m.from.language_code.startsWith("ru");
+    if (!pin) {
+      return ru
+        ? "Ссылка недействительна или чат уже привязан. /unlink"
+        : "Invalid link or already linked. /unlink";
+    }
+    return ru
+      ? "Введите код " + pin +
+        " в разделе «Топливо» Odograph. Затем отправьте фото или /fuel. Снимки обрабатывает Cloudflare Workers AI."
+      : "Enter " + pin +
+        " in Odograph Fuel. Then send photos or /fuel. Cloudflare Workers AI processes photos.";
+  }
+  const paired = await pairedMessage(env.DB, chat, m, (file, unit) => recognize(env, file, unit));
+  if (paired) return paired;
   const start = m.text?.match(/^\/start ([\da-f-]{36})$/);
   if (start && await claimFuelScan(env.DB, start[1]!, chat)) {
     return "Пришлите фото одометра и колонки или чека. Можно двумя снимками. Снимки обрабатывает Cloudflare Workers AI.";
@@ -126,17 +177,23 @@ fuelScans.post("/telegram", async (c) => {
     !configured(c.env) ||
     c.req.header("X-Telegram-Bot-Api-Secret-Token") !== c.env.TELEGRAM_WEBHOOK_SECRET
   ) return c.body(null, 403);
-  const { message } = await c.req.json<{ message?: Message }>();
-  if (message?.chat.type === "private") {
+  const { message, update_id } = await c.req.json<{ message?: BotMessage; update_id?: number }>();
+  if (message?.chat?.type === "private" && Number.isSafeInteger(message.chat.id)) {
+    if (update_id !== undefined && !await acceptTelegramDelivery(c.env.DB, update_id)) {
+      return c.body(null, 200);
+    }
     const env = c.env;
     c.executionCtx.waitUntil((async () => {
-      const text = await processMessage(env, message).catch(() =>
+      const reply = await processMessage(env, message).catch(() =>
         "Не удалось прочитать фото. Повторите снимок или введите данные вручную."
       );
       await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chat_id: message.chat.id, text }),
+        body: JSON.stringify({
+          chat_id: message.chat.id,
+          ...(typeof reply === "string" ? { text: reply } : reply),
+        }),
       }).catch(() => undefined);
     })());
   }

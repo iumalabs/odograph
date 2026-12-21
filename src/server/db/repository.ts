@@ -1584,18 +1584,20 @@ const FUEL_DUPLICATE_ODOMETER_TOLERANCE = 5;
  * local repro: "no such column" for both `alias.col` and the unaliased `table.col` forms). Own
  * rowid is looked up via a small independent nested SELECT, not correlation.
  */
-async function insertFuelRecordWithDuplicateDetection(
+function fuelInsertStatements(
   db: D1Database,
   ctx: TenantContext,
   vehicleId: string,
   id: string,
   now: string,
   input: FuelRecordInput,
-): Promise<string | null> {
+  link?: TelegramLink,
+) {
   const insertStmt = db.prepare(
     `INSERT INTO fuel_records
      (id, tenant_id, vehicle_id, fuel_date, odometer_reading, volume, cost, station, notes, duplicate_of_id, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)`,
+     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?
+     ${link ? telegramSaveGuard : ""}`,
   ).bind(
     id,
     ctx.tenantId,
@@ -1608,6 +1610,7 @@ async function insertFuelRecordWithDuplicateDetection(
     input.notes,
     now,
     now,
+    ...(link ? [link.userId, link.vehicleId, link.version, link.tenantId, link.unit] : []),
   );
   const classifyStmt = db.prepare(
     `UPDATE fuel_records
@@ -1635,11 +1638,7 @@ async function insertFuelRecordWithDuplicateDetection(
     id,
   );
 
-  const batchResults = await db.batch<{ duplicateOfId: string | null }>([
-    insertStmt,
-    classifyStmt,
-  ]);
-  return batchResults[1]?.results[0]?.duplicateOfId ?? null;
+  return [insertStmt, classifyStmt];
 }
 
 export async function createFuelRecord(
@@ -1651,7 +1650,7 @@ export async function createFuelRecord(
 ): Promise<FuelRecord> {
   const id = clientId ?? crypto.randomUUID();
   const now = new Date().toISOString();
-  const duplicateOfId = await insertFuelRecordWithDuplicateDetection(
+  const statements = fuelInsertStatements(
     db,
     ctx,
     vehicleId,
@@ -1659,6 +1658,8 @@ export async function createFuelRecord(
     now,
     input,
   );
+  const results = await db.batch<{ duplicateOfId: string | null }>(statements);
+  const duplicateOfId = results[1]?.results[0]?.duplicateOfId ?? null;
   return {
     id,
     tenantId: ctx.tenantId,
@@ -3881,7 +3882,14 @@ export function endFuelScan(db: D1Database, ctx: TenantContext, vehicleId: strin
 }
 
 export function expireFuelScans(db: D1Database) {
-  return db.prepare("DELETE FROM fuel_scans WHERE expires<=unixepoch()").run();
+  return db.batch([
+    db.prepare("DELETE FROM fuel_scans WHERE expires<=unixepoch()"),
+    db.prepare("DELETE FROM telegram_fuel WHERE expires<=unixepoch()"),
+    db.prepare("DELETE FROM telegram_deliveries WHERE expires<=unixepoch()"),
+    db.prepare(
+      "UPDATE telegram_fuel SET draft=NULL, draft_until=NULL, version=lower(hex(randomblob(16))) WHERE draft_until<=unixepoch()",
+    ),
+  ]);
 }
 
 // Claim the single-use deep link atomically. A chat can feed only one draft.
@@ -3908,4 +3916,131 @@ export function mergeFuelPhoto(db: D1Database, id: string, values: ScanValues) {
     `UPDATE fuel_scans SET odometer=coalesce(?,odometer),volume=coalesce(?,volume),cost=coalesce(?,cost)
  WHERE id=? AND expires>unixepoch()`,
   ).bind(values.odometer, values.volume, values.cost, id).run();
+}
+
+export type TelegramLink = TenantContext & {
+  vehicleId: string;
+  name: string;
+  unit: "km" | "mi";
+  currency: string;
+  zone: string;
+  draft: string | null;
+  version: string;
+};
+
+export function telegramStatus(db: D1Database, ctx: TenantContext) {
+  return db.prepare(`SELECT vehicle_id AS vehicleId, expires IS NULL AS linked
+    FROM telegram_fuel WHERE user_id=? AND (expires IS NULL OR expires>unixepoch())`)
+    .bind(ctx.userId).first<{ vehicleId: string; linked: number }>();
+}
+
+export async function startTelegramPair(
+  db: D1Database,
+  ctx: TenantContext,
+  vehicleId: string,
+  currency: string,
+  zone: string,
+) {
+  if (!await findVehicleById(db, ctx, vehicleId)) return null;
+  const challenge = crypto.randomUUID();
+  const r = await db.prepare(
+    `INSERT INTO telegram_fuel(user_id,vehicle_id,currency,zone,challenge,expires,version)
+    VALUES(?,?,?,?,?,unixepoch()+600,?)
+    ON CONFLICT(user_id) DO UPDATE SET vehicle_id=excluded.vehicle_id,currency=excluded.currency,
+    zone=excluded.zone,challenge=excluded.challenge,expires=excluded.expires,chat=NULL,pin=NULL,failures=0,
+    version=excluded.version WHERE telegram_fuel.expires IS NOT NULL`,
+  )
+    .bind(ctx.userId, vehicleId, currency, zone, challenge, crypto.randomUUID()).run();
+  return r.meta.changes ? challenge : null;
+}
+
+export async function challengeTelegram(db: D1Database, token: string, chat: string) {
+  const pin = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0]! % 900000);
+  await db.prepare("DELETE FROM telegram_fuel WHERE chat=? AND expires<=unixepoch()").bind(chat)
+    .run();
+  const r = await db.prepare(`UPDATE telegram_fuel SET chat=?,pin=?,challenge=NULL
+    WHERE challenge=? AND expires>unixepoch() AND NOT EXISTS(SELECT 1 FROM telegram_fuel WHERE chat=?)`)
+    .bind(chat, pin, token, chat).run();
+  return r.meta.changes ? pin : null;
+}
+
+export async function confirmTelegram(
+  db: D1Database,
+  ctx: TenantContext,
+  vehicleId: string,
+  pin: string,
+) {
+  const r = await db.batch([
+    db.prepare(`UPDATE telegram_fuel SET expires=NULL,pin=NULL WHERE user_id=? AND vehicle_id=?
+      AND pin=? AND failures<5 AND expires>unixepoch() AND chat IS NOT NULL`).bind(
+      ctx.userId,
+      vehicleId,
+      pin,
+    ),
+    db.prepare(`UPDATE telegram_fuel SET failures=failures+1
+      WHERE user_id=? AND vehicle_id=? AND expires>unixepoch() AND pin IS NOT NULL AND failures<5`)
+      .bind(ctx.userId, vehicleId),
+    db.prepare(
+      `DELETE FROM fuel_scans WHERE chat IN (SELECT chat FROM telegram_fuel WHERE user_id=? AND expires IS NULL)`,
+    ).bind(ctx.userId),
+  ]);
+  return !!r[0]?.meta.changes;
+}
+
+export function unlinkTelegram(db: D1Database, ctx: TenantContext, vehicleId: string) {
+  return db.prepare("DELETE FROM telegram_fuel WHERE user_id=? AND vehicle_id=?").bind(
+    ctx.userId,
+    vehicleId,
+  ).run();
+}
+
+export async function acceptTelegramDelivery(db: D1Database, id: number) {
+  const r = await db.prepare(
+    "INSERT OR IGNORE INTO telegram_deliveries VALUES(?,unixepoch()+172800)",
+  ).bind(id).run();
+  return !!r.meta.changes;
+}
+
+export function telegramLink(db: D1Database, chat: string) {
+  return db.prepare(`SELECT t.user_id AS userId,u.tenant_id AS tenantId,t.vehicle_id AS vehicleId,
+    v.name,v.odometer_unit AS unit,t.currency,t.zone,t.version,
+    CASE WHEN t.draft_until>unixepoch() THEN t.draft END AS draft
+    FROM telegram_fuel t JOIN users u ON t.user_id=u.id
+    JOIN vehicles v ON v.id=t.vehicle_id AND v.tenant_id=u.tenant_id
+    WHERE t.chat=? AND t.expires IS NULL`).bind(chat).first<TelegramLink>();
+}
+
+export async function setTelegramDraft(
+  db: D1Database,
+  link: TelegramLink,
+  draft: string | null,
+  photo = false,
+) {
+  const version = crypto.randomUUID();
+  const r = await db.prepare(
+    `UPDATE telegram_fuel SET draft=?,version=?,draft_until=unixepoch()+1800,
+    photos=CASE WHEN photo_window<=unixepoch() THEN ? ELSE photos+? END,
+    photo_window=CASE WHEN photo_window<=unixepoch() THEN unixepoch()+600 ELSE photo_window END
+    WHERE user_id=? AND version=? AND (photos<6 OR photo_window<=unixepoch() OR ?=0)`,
+  )
+    .bind(draft, version, +photo, +photo, link.userId, link.version, +photo).run();
+  return r.meta.changes ? version : null;
+}
+
+// Check authorization and the exact reviewed revision inside the same transaction as the insert.
+const telegramSaveGuard = `WHERE EXISTS (
+  SELECT 1 FROM telegram_fuel t JOIN users u ON u.id=t.user_id
+  JOIN vehicles v ON v.id=t.vehicle_id AND v.tenant_id=u.tenant_id
+  WHERE t.user_id=? AND t.vehicle_id=? AND t.version=? AND u.tenant_id=? AND v.odometer_unit=?
+  AND t.expires IS NULL AND t.draft IS NOT NULL AND t.draft_until>unixepoch())`;
+
+export async function saveTelegramFuel(db: D1Database, link: TelegramLink, input: FuelRecordInput) {
+  const id = crypto.randomUUID();
+  const results = await db.batch([
+    ...fuelInsertStatements(db, link, link.vehicleId, id, new Date().toISOString(), input, link),
+    db.prepare(`UPDATE telegram_fuel SET draft=NULL,draft_until=NULL,version=?
+    WHERE user_id=? AND version=? AND EXISTS(SELECT 1 FROM fuel_records WHERE id=?)`)
+      .bind(crypto.randomUUID(), link.userId, link.version, id),
+  ]);
+  return !!results[0]?.meta.changes;
 }

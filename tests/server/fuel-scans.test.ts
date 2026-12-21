@@ -1,13 +1,18 @@
+import { pairedMessage } from "../../src/server/routes/v1/telegram-fuel";
 import { createExecutionContext, env, SELF, waitOnExecutionContext } from "cloudflare:test";
 import { describe, expect, it, vi } from "vitest";
 import { fuelScans, parseReading } from "../../src/server/routes/v1/fuel-scans";
 import {
+  challengeTelegram,
   claimFuelScan,
+  confirmTelegram,
   endFuelScan,
+  listFuelRecordsWithEconomy,
   mergeFuelPhoto,
   readFuelScan,
   reserveFuelPhoto,
   startFuelScan,
+  startTelegramPair,
   type TenantContext,
 } from "../../src/server/db/repository";
 
@@ -129,4 +134,189 @@ it("imports a private Telegram JPEG through the webhook and returns a reviewable
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it("pairs through the owner, merges photos and saves only the reviewed revision once", async () => {
+  const session = await SELF.fetch("https://example.org/api/v1/_dev/session", { method: "POST" });
+  const owner = await session.json<TenantContext>();
+  const Cookie = session.headers.get("set-cookie")!.split(";")[0]!;
+  const headers = { Cookie, "Content-Type": "application/json", "X-Odograph": "scan" };
+  const { id } = await (await SELF.fetch("https://example.org/api/v1/vehicles", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ name: "Forester", odometerUnit: "km" }),
+  })).json<{ id: string }>();
+  const run = vi.fn().mockResolvedValueOnce({ response: '{"odometer":12000,"distance":"km"}' })
+    .mockResolvedValueOnce({ response: '{"volume":43,"unit":"L","cost":3200}' });
+  const bindings = {
+    ...env,
+    AI: { run },
+    TELEGRAM_BOT_NAME: "demo",
+    TELEGRAM_BOT_TOKEN: "test",
+    TELEGRAM_WEBHOOK_SECRET: "secret",
+  };
+  const pair = (action: string, pin?: string) =>
+    fuelScans.request("/vehicle/" + id + "/pair", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ action, pin, currency: "KGS", zone: "Asia/Bishkek" }),
+    }, bindings);
+  const records = () => listFuelRecordsWithEconomy(env.DB, owner, id);
+  const responses: { text: string; reply_markup?: { keyboard?: string[][] } }[] = [];
+  let sequence = 100;
+  async function send(message: string | object, chat = 124, update = ++sequence) {
+    const ctx = createExecutionContext();
+    const res = await fuelScans.request(
+      "/telegram",
+      {
+        method: "POST",
+        headers: { "X-Telegram-Bot-Api-Secret-Token": "secret" },
+        body: JSON.stringify({
+          update_id: update,
+          message: {
+            chat: { type: "private", id: chat },
+            from: { language_code: "ru" },
+            ...(typeof message === "string" ? { text: message } : message),
+          },
+        }),
+      },
+      bindings,
+      ctx,
+    );
+    await waitOnExecutionContext(ctx);
+    expect(res.status).toBe(200);
+    return responses.at(-1)!;
+  }
+  vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
+    if (url.includes("getFile")) {
+      return Response.json({ result: { file_path: "photos/a.jpg", file_size: 3 } });
+    }
+    if (url.includes("a.jpg")) return new Response(new Uint8Array([255, 216, 255]));
+    responses.push(JSON.parse(String(init.body)));
+    return Promise.resolve(Response.json({ ok: true }));
+  });
+  try {
+    const setup = await pair("pair");
+    expect(setup.status).toBe(200);
+    const start = "/start " +
+      new URL((await setup.json() as { url: string }).url).searchParams.get("start");
+    const pin = (await send(start)).text.match(/\d{6}/)![0];
+    expect((await send(start, 125)).text).not.toContain(pin);
+    expect((await send("/fuel")).text).not.toContain("Forester");
+    expect((await pair("confirm", "000000")).status).toBe(400);
+    expect((await pair("confirm", pin)).status).toBe(204);
+    expect((await pair("pair")).status).toBe(409);
+    expect((await send("/fuel", 125)).text).not.toContain("Forester");
+    const photo = { photo: [{ file_id: "photo" }] };
+    const first = await send(photo);
+    expect(first.text).toContain("12000 km");
+    expect(first.reply_markup?.keyboard?.flat().join()).not.toContain("Сохранить");
+    await send(photo, 124, sequence);
+    expect(run).toHaveBeenCalledOnce();
+    const second = await send(photo);
+    expect(second.text).toContain("3200 KGS");
+    expect(second.text).toContain("12000 km");
+    const old = second.reply_markup!.keyboard![0]![0]!;
+    expect(old).toContain("Сохранить");
+    await send("Сумма");
+    expect((await send("-1")).text).toContain("формат");
+    const edited = await send("3180,5");
+    expect(edited.text).toContain("3180.5 KGS");
+    expect((await send(old)).text).toContain("изменились");
+    expect(await records()).toHaveLength(0);
+    const save = edited.reply_markup!.keyboard![0]![0]!;
+    expect((await send(save)).text).toContain("сохранена");
+    await send(save);
+    expect(await records()).toMatchObject([{ volume: 43, cost: 3180.5, odometerReading: 12000 }]);
+    await send("/fuel");
+    await send("Пробег");
+    await send("12001");
+    await send("Объём");
+    await send("23,4");
+    await send("Дата");
+    expect((await send("2026-02-30")).text).toContain("формат");
+    await send("2026-02-28");
+    await send("Сумма");
+    const manual = await send("1500");
+    expect(manual.text).toContain("2026-02-28");
+    const manualSave = manual.reply_markup!.keyboard![0]![0]!;
+    expect(manualSave).toContain("Сохранить");
+    await send("/cancel");
+    await send(manualSave);
+    expect(await records()).toHaveLength(1);
+    expect((await pair("unlink")).status).toBe(204);
+    expect((await send("/fuel")).text).not.toContain("Forester");
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("isolates pairings, merges an album in reverse order and rejects concurrent saves and late photos", async () => {
+  const session = await SELF.fetch("https://example.org/api/v1/_dev/session", { method: "POST" });
+  const owner = await session.json<TenantContext>();
+  const { id } = await (await SELF.fetch("https://example.org/api/v1/vehicles", {
+    method: "POST",
+    headers: {
+      Cookie: session.headers.get("set-cookie")!.split(";")[0]!,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ name: "Car", odometerUnit: "mi" }),
+  })).json<{ id: string }>();
+  const db = env.DB, chat = "album";
+  const other = { userId: crypto.randomUUID(), tenantId: crypto.randomUUID() };
+  expect(await startTelegramPair(db, other, id, "USD", "UTC")).toBeNull();
+  const pair = async () => {
+    const key = (await startTelegramPair(db, owner, id, "USD", "UTC"))!;
+    return (await challengeTelegram(db, key, chat))!;
+  };
+  const locked = await pair();
+  for (let i = 0; i < 5; i++) expect(await confirmTelegram(db, owner, id, "000000")).toBe(false);
+  expect(await confirmTelegram(db, owner, id, locked)).toBe(false);
+  const pin = await pair();
+  expect(await confirmTelegram(db, other, id, pin)).toBe(false);
+  expect(await confirmTelegram(db, owner, id, pin)).toBe(true);
+  const message = { chat: { type: "private", id: 123 }, from: { language_code: "en" } };
+  const photo = { ...message, photo: [{ file_id: "test" }] };
+  const readings = { odometer: 456, volume: null, cost: null };
+  const send = (text: string) =>
+    pairedMessage(db, chat, { ...message, text }, () => Promise.resolve(readings));
+  const delayPhoto = () => {
+    let resume!: () => void;
+    const wait = new Promise<void>((resolve) => resume = resolve);
+    let started!: () => void;
+    const ready = new Promise<void>((resolve) => started = resolve);
+    const response = pairedMessage(db, chat, photo, async () => {
+      started();
+      await wait;
+      return readings;
+    });
+    return { ready, resume, response };
+  };
+  const delayed = delayPhoto();
+  await delayed.ready;
+  await pairedMessage(
+    db,
+    chat,
+    photo,
+    () => Promise.resolve({ odometer: null, volume: 14, cost: 33 }),
+  );
+  delayed.resume();
+  const review = await delayed.response;
+  expect(review?.text).toContain("456 mi");
+  expect(review?.text).toContain("14 US gal");
+  const markup = review!.reply_markup!;
+  if (!("keyboard" in markup)) throw Error("Missing review keyboard");
+  const save = markup.keyboard[0]![0]!;
+  expect(save).toContain("Save");
+  await Promise.all([send(save), send(save)]);
+  expect(await listFuelRecordsWithEconomy(db, owner, id)).toHaveLength(1);
+  const late = delayPhoto();
+  await late.ready;
+  await send("/cancel");
+  await send("/fuel");
+  late.resume();
+  await late.response;
+  expect((await send("/fuel"))?.text).not.toContain("456 mi");
+  await send("/unlink");
+  expect(await send("/fuel")).toBeNull();
 });
