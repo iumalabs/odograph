@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.20.1](https://github.com/iumalabs/odograph/compare/v1.20.0...v1.20.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **auth:** prevent the landing page flash on reload and refresh the README ([#311](https://github.com/iumalabs/odograph/issues/311)) ([ece46af](https://github.com/iumalabs/odograph/commit/ece46af39cc15d15ecbfc4a825683a060d726be1))
+
 ## [1.20.0](https://github.com/iumalabs/odograph/compare/v1.19.1...v1.20.0) (2026-12-20)
 
 
