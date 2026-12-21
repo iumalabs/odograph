@@ -3931,12 +3931,68 @@ export type TelegramLink = TenantContext & {
   version: string;
 };
 
-export function telegramStatus(db: D1Database, ctx: TenantContext) {
+export function telegramStatus(db: D1Database, ctx: TenantContext, vehicleId: string) {
   return db.prepare(
-    `SELECT vehicle_id AS vehicleId, expires IS NULL AS linked,service_enabled AS serviceEnabled
-    FROM telegram_fuel WHERE user_id=? AND (expires IS NULL OR expires>unixepoch())`,
-  )
-    .bind(ctx.userId).first<{ vehicleId: string; linked: number; serviceEnabled: number }>();
+    `SELECT t.vehicle_id AS vehicleId,t.expires IS NULL AS linked,
+    active.choice AS activeChoice, g.choice AS choice, g.vehicle_id IS NOT NULL AS allowed,
+    coalesce(g.service_enabled,0) AS serviceEnabled
+    FROM telegram_fuel t
+    LEFT JOIN telegram_vehicles active ON active.user_id=t.user_id AND active.vehicle_id=t.vehicle_id
+    LEFT JOIN telegram_vehicles g ON g.user_id=t.user_id AND g.vehicle_id=?
+    WHERE t.user_id=? AND (t.expires IS NULL OR t.expires>unixepoch())`,
+  ).bind(vehicleId, ctx.userId).first();
+}
+
+// Tie a web permission change to the active grant the owner actually saw.
+export async function setTelegramVehicle(
+  db: D1Database,
+  ctx: TenantContext,
+  vehicleId: string,
+  activeChoice: string,
+  enabled: boolean,
+) {
+  const current = `SELECT t.user_id FROM telegram_fuel t JOIN telegram_vehicles g
+ ON g.user_id=t.user_id AND g.vehicle_id=t.vehicle_id
+ WHERE t.user_id=? AND t.expires IS NULL AND t.vehicle_id<>? AND g.choice=?`;
+  const statement = enabled
+    ? db.prepare(`INSERT OR IGNORE INTO telegram_vehicles(user_id,vehicle_id)
+ SELECT ?,id FROM vehicles WHERE id=? AND tenant_id=? AND EXISTS(${current})`)
+      .bind(ctx.userId, vehicleId, ctx.tenantId, ctx.userId, vehicleId, activeChoice)
+    : db.prepare(
+      `DELETE FROM telegram_vehicles WHERE user_id=? AND vehicle_id=? AND EXISTS(${current})`,
+    )
+      .bind(ctx.userId, vehicleId, ctx.userId, vehicleId, activeChoice);
+  return !!(await statement.run()).meta.changes;
+}
+
+export async function telegramVehicles(db: D1Database, link: TelegramLink) {
+  const rows = await db.prepare(`SELECT v.name,v.year,v.odometer_unit AS unit,g.choice,v.id AS id
+ FROM telegram_vehicles g JOIN vehicles v ON v.id=g.vehicle_id
+ JOIN telegram_fuel t ON t.user_id=g.user_id
+ WHERE t.user_id=? AND v.tenant_id=? AND t.version=? AND t.expires IS NULL
+ ORDER BY v.name COLLATE NOCASE,v.id`).bind(link.userId, link.tenantId, link.version)
+    .all<{ name: string; year: number | null; unit: "km" | "mi"; choice: string; id: string }>();
+  return rows.results;
+}
+
+export async function switchTelegramVehicle(db: D1Database, link: TelegramLink, choice: string) {
+  const r = await db.prepare(`UPDATE telegram_fuel SET
+ (vehicle_id,service_enabled)=(SELECT vehicle_id,service_enabled FROM telegram_vehicles WHERE user_id=? AND choice=?),
+ version=?,draft=NULL,draft_until=NULL
+ WHERE user_id=? AND version=? AND expires IS NULL AND (draft IS NULL OR draft_until<=unixepoch())
+ AND EXISTS(SELECT 1 FROM telegram_vehicles g JOIN vehicles v ON v.id=g.vehicle_id
+ WHERE g.user_id=? AND g.choice=? AND v.tenant_id=?)`)
+    .bind(
+      link.userId,
+      choice,
+      crypto.randomUUID(),
+      link.userId,
+      link.version,
+      link.userId,
+      choice,
+      link.tenantId,
+    ).run();
+  return !!r.meta.changes;
 }
 
 export async function startTelegramPair(
@@ -3988,6 +4044,9 @@ export async function confirmTelegram(
     db.prepare(
       `DELETE FROM fuel_scans WHERE chat IN (SELECT chat FROM telegram_fuel WHERE user_id=? AND expires IS NULL)`,
     ).bind(ctx.userId),
+    db.prepare(`INSERT OR IGNORE INTO telegram_vehicles(user_id,vehicle_id,service_enabled)
+      SELECT user_id,vehicle_id,service_enabled FROM telegram_fuel WHERE user_id=? AND expires IS NULL`)
+      .bind(ctx.userId),
   ]);
   return !!r[0]?.meta.changes;
 }
@@ -3998,12 +4057,18 @@ export async function setTelegramService(
   vehicleId: string,
   enabled: boolean,
 ) {
-  const r = await db.prepare(`UPDATE telegram_fuel SET service_enabled=?,
+  const r = await db.batch([
+    db.prepare(
+      "UPDATE telegram_vehicles SET service_enabled=? WHERE user_id=? AND vehicle_id=? AND service_enabled<>?",
+    )
+      .bind(+enabled, ctx.userId, vehicleId, +enabled),
+    db.prepare(`UPDATE telegram_fuel SET service_enabled=?,
  draft=CASE WHEN json_extract(draft,'$.kind')='service' THEN NULL ELSE draft END,
  version=CASE WHEN draft IS NULL OR json_extract(draft,'$.kind')='service' OR draft_until<=unixepoch() THEN ? ELSE version END
  WHERE user_id=? AND vehicle_id=? AND expires IS NULL AND service_enabled<>?`)
-    .bind(+enabled, crypto.randomUUID(), ctx.userId, vehicleId, +enabled).run();
-  return !!r.meta.changes;
+      .bind(+enabled, crypto.randomUUID(), ctx.userId, vehicleId, +enabled),
+  ]);
+  return !!r[0]?.meta.changes;
 }
 
 export function unlinkTelegram(db: D1Database, ctx: TenantContext, vehicleId: string) {

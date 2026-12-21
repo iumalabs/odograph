@@ -1,3 +1,4 @@
+import { sha256Hex } from "../../auth/session";
 import {
   MAX_TELEGRAM_PHOTOS,
   saveWithPhotos,
@@ -9,8 +10,10 @@ import {
   type ScanValues,
   type ServiceRecordInput,
   setTelegramDraft,
+  switchTelegramVehicle,
   type TelegramLink,
   telegramLink,
+  telegramVehicles,
   unlinkTelegram,
 } from "../../db/repository";
 
@@ -59,6 +62,10 @@ function words(ru: boolean) {
         "Не удалось подтвердить сохранение с фото. Проверьте журнал или повторите попытку.",
       cancel: "❌ Отмена",
       start: "⛽ Заправка",
+      vehicles: "🚗 Автомобили",
+      choose: "Выберите машину. Чтобы добавить ещё одну, откройте её раздел «Топливо» в Odograph.",
+      selected: "Выбрана машина",
+      back: "Назад",
       service: "🔧 Ремонт и ТО",
       serviceSaved: "Запись добавлена в журнал обслуживания.",
       disabled: "Включите запись ТО в разделе «Топливо» Odograph.",
@@ -100,6 +107,10 @@ function words(ru: boolean) {
       uploadFailed: "Could not confirm saving with photos. Check the log or try again.",
       cancel: "❌ Cancel",
       start: "⛽ Fill-up",
+      vehicles: "🚗 Vehicles",
+      choose: "Choose a vehicle. To add another, open Fuel for that vehicle in Odograph.",
+      selected: "Selected vehicle",
+      back: "Back",
       service: "🔧 Repair & service",
       serviceSaved: "Service record saved.",
       disabled: "Enable service logging in Odograph under Fuel.",
@@ -238,6 +249,59 @@ function review(link: TelegramLink, d: Draft, w: Words, notice = ""): Reply {
   return keyboard([notice, "⛽ " + link.name, ...lines, hint].filter(Boolean).join("\n"), rows);
 }
 
+function home(link: TelegramLink, w: Words, notice = "") {
+  const actions = link.serviceEnabled ? [w.start, w.service] : [w.start];
+  return keyboard([notice, link.name + " · " + link.unit, w.help].filter(Boolean).join("\n"), [
+    actions,
+    [w.vehicles],
+  ]);
+}
+
+async function vehicleMenu(
+  db: D1Database,
+  chat: string,
+  link: TelegramLink,
+  text: string,
+  w: Words,
+) {
+  const draft = parseDraft(link);
+  if (draft) return review(link, draft, w, w.conflict);
+  const vehicles = await telegramVehicles(db, link);
+  if (!vehicles.length) return { text: w.stale };
+  const labels = await Promise.all(vehicles.map(async (v) => {
+    const key = (await sha256Hex(link.version + ":" + v.choice)).slice(0, 10);
+    const name = Array.from(v.name.replace(/\s+/g, " ").trim()).slice(0, 32).join("");
+    const year = v.year ? " " + v.year : "";
+    const active = v.id === link.vehicleId ? " ✓" : "";
+    return "🚙 " + name + year + " · " + v.unit + " #" + v.choice.slice(0, 4) + "-" +
+      key.slice(0, 6) + active;
+  }));
+  if (text.startsWith("🚙 ")) {
+    const target = vehicles[labels.indexOf(text)];
+    if (!target || !await switchTelegramVehicle(db, link, target.choice)) {
+      return home(link, w, w.stale);
+    }
+    const selected = await telegramLink(db, chat);
+    if (!selected || selected.userId !== link.userId || selected.vehicleId !== target.id) {
+      return { text: w.stale };
+    }
+    return home(selected, w, w.selected);
+  }
+  const size = 8;
+  const page = Math.min(
+    Math.floor((labels.length - 1) / size),
+    Number(text.match(/^\/vehicles (\d{1,6})$/)?.[1] ?? 1) - 1,
+  );
+  const offset = Math.max(0, page) * size;
+  const rows = labels.slice(offset, offset + size).map((label) => [label]);
+  const pages = [];
+  if (offset > 0) pages.push("/vehicles " + page);
+  if (offset + size < labels.length) pages.push("/vehicles " + (page + 2));
+  if (pages.length) rows.push(pages);
+  rows.push([w.back]);
+  return keyboard(w.selected + " · " + link.name + " · " + link.unit + "\n" + w.choose, rows);
+}
+
 export async function pairedMessage(
   db: D1Database,
   chat: string,
@@ -250,11 +314,9 @@ export async function pairedMessage(
   const file = m.photo?.at(-1)?.file_id;
   const initial = await telegramLink(db, chat);
   if (!initial) return null;
-  const home = (notice = "") =>
-    keyboard(
-      [notice, initial.name, w.help].filter(Boolean).join("\n"),
-      initial.serviceEnabled ? [[w.start], [w.service]] : [[w.start]],
-    );
+  if (text === w.vehicles || /^\/vehicles(?: \d{1,6})?$/.test(text) || text.startsWith("🚙 ")) {
+    return vehicleMenu(db, chat, initial, text, w);
+  }
   if (text === "/unlink") {
     await unlinkTelegram(db, initial, initial.vehicleId);
     return { text: w.removed, reply_markup: { remove_keyboard: true } };
@@ -279,7 +341,9 @@ export async function pairedMessage(
       }
     } else {
       if (text === w.cancel || text === "/cancel") {
-        return await setTelegramDraft(db, link, null) ? home(w.cancelled) : { text: w.stale };
+        return await setTelegramDraft(db, link, null)
+          ? home(link, w, w.cancelled)
+          : { text: w.stale };
       }
       if (d && d.unit !== link.unit) return keyboard(w.reset, [[w.cancel]]);
       const service = text === w.service || text === "/service" || text === "/repair";
@@ -288,7 +352,7 @@ export async function pairedMessage(
       if (d && ((service && d.kind !== "service") || (fuel && d.kind === "service"))) {
         return review(link, d, w, w.conflict);
       }
-      if (!d && !file && !fuel && !service) return home();
+      if (!d && !file && !fuel && !service) return home(link, w);
       d ??= newDraft(link, service);
       const fields = d.kind === "service" ? serviceFields : fuelFields;
       const field = fields.find((k) => text === w.fields[k]);
@@ -339,12 +403,14 @@ export async function pairedMessage(
           if (!media || !d.photos?.length) return review(link, d, w, w.uploadFailed);
           try {
             const ok = await saveWithPhotos(db, link, input, d.photos, media);
-            return ok ? home(saved + " " + w.uploaded + ": " + d.photos.length) : { text: w.stale };
+            return ok
+              ? home(link, w, saved + " " + w.uploaded + ": " + d.photos.length)
+              : { text: w.stale };
           } catch {
             return review(link, d, w, w.uploadFailed);
           }
         }
-        return await saveTelegramRecord(db, link, input) ? home(saved) : { text: w.stale };
+        return await saveTelegramRecord(db, link, input) ? home(link, w, saved) : { text: w.stale };
       } else if (field) d.editing = field;
       else if (fuel || service || text === "/start") {
         if (d.kind === "service" && !d.description) d.editing = "description";

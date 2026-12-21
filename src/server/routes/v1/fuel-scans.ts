@@ -16,6 +16,7 @@ import {
   reserveFuelPhoto,
   type ScanValues,
   setTelegramService,
+  setTelegramVehicle,
   startFuelScan,
   startTelegramPair,
   telegramStatus,
@@ -34,7 +35,7 @@ fuelScans.get("/vehicle/:id", tenantContext, async (c) => {
   c.header("Cache-Control", "no-store");
   return c.json({
     enabled: configured(c.env),
-    pairing: await telegramStatus(c.env.DB, c.get("tenant")),
+    pairing: await telegramStatus(c.env.DB, c.get("tenant"), c.req.param("id")),
     draft: configured(c.env)
       ? await readFuelScan(c.env.DB, c.get("tenant"), c.req.param("id"))
       : null,
@@ -59,6 +60,13 @@ fuelScans.post("/vehicle/:id/pair", tenantContext, rateLimitBySession, async (c)
   if (c.req.header("X-Odograph") !== "scan") return c.body(null, 403);
   const db = c.env.DB, ctx = c.get("tenant"), vehicle = c.req.param("id");
   const body = await c.req.json().catch(() => null);
+  if (
+    body?.action === "vehicle" && typeof body.enabled === "boolean" &&
+    typeof body.activeChoice === "string"
+  ) {
+    const ok = await setTelegramVehicle(db, ctx, vehicle, body.activeChoice, body.enabled);
+    return c.body(null, ok ? 204 : 409);
+  }
   if (body?.action === "service" && typeof body.enabled === "boolean") {
     const changed = await setTelegramService(db, ctx, vehicle, body.enabled);
     return c.body(null, changed ? 204 : 409);
