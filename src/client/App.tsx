@@ -280,9 +280,15 @@ export function App() {
   // straight from its own ceremony response, but magic-link/Google sign-ins
   // redirect here server-side and never touch client state otherwise.
   useEffect(() => {
-    getCurrentIdentity().then((found) => {
+    let active = true;
+    getCurrentIdentity().catch(() => null).then((found) => {
+      if (!active) return;
       if (found) setIdentity(found);
-    }).catch(() => {}).finally(() => setAuthChecked(true));
+      setAuthChecked(true);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Keeps `/` and `/app` in sync with the real session state (specs/059 FR-002/FR-003) — waits
@@ -814,6 +820,16 @@ export function App() {
   function handleDeletePlanCard(cardId: string) {
     if (!selectedVehicleId) return;
     handle(() => deletePlanCard(cardId, selectedVehicleId), () => {});
+  }
+
+  // The initial null identity also covers the pending session check. Keep guest
+  // controls unmounted until we know whether to restore the requested view.
+  if (!authChecked) {
+    return (
+      <div role="status" className="session-loading">
+        {t("viewLoadingLabel")}
+      </div>
+    );
   }
 
   if (!identity) {
