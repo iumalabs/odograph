@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.21.0](https://github.com/iumalabs/odograph/compare/v1.20.1...v1.21.0) (2026-12-21)
+
+
+### Features
+
+* **telegram:** choose a vehicle in chat and manage access in Fuel ([#318](https://github.com/iumalabs/odograph/issues/318)) ([4df846c](https://github.com/iumalabs/odograph/commit/4df846c9c7f3f5d620f4f20ea39ba81761a60c17))
+* **telegram:** log and confirm fill-ups directly in chat ([#313](https://github.com/iumalabs/odograph/issues/313)) ([c426c96](https://github.com/iumalabs/odograph/commit/c426c9631f6109190c370e964eb3818ff3cdcb5f))
+* **telegram:** log repairs and maintenance in a linked chat ([#316](https://github.com/iumalabs/odograph/issues/316)) ([3527da4](https://github.com/iumalabs/odograph/commit/3527da464a50f65e8e3682fb3321c96be5b3a558))
+* **telegram:** optionally attach photos to fuel and service records ([#317](https://github.com/iumalabs/odograph/issues/317)) ([51fdb54](https://github.com/iumalabs/odograph/commit/51fdb540b7f8aa5ba54715e09bf828300c8f25c9))
+
 ## [1.20.1](https://github.com/iumalabs/odograph/compare/v1.20.0...v1.20.1) (2026-12-21)
 
 
