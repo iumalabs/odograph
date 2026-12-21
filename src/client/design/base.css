@@ -56,3 +56,11 @@ input::placeholder {
     transform: none;
   }
 }
+
+.session-loading {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  color: var(--dim);
+  font-size: 14px;
+}

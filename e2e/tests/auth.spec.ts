@@ -78,3 +78,41 @@ test.describe("dev-session bootstrap", () => {
     }
   });
 });
+
+test.describe("session restoration", () => {
+  test("reload keeps the fuel deep link and hides sign-in while whoami is pending", async ({ authedPage: page }) => {
+    await page.goto("/app/fuel");
+    const title = page.getByText(t("fuelRecordsHeading"), { exact: true });
+    await expect(title).toBeVisible();
+
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/v1/auth/whoami", async (route) => {
+      await pending;
+      await route.continue();
+    });
+    try {
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await expect(page.getByRole("status")).toHaveText(t("viewLoadingLabel"));
+      await expect(page.getByLabel(t("emailLabel"))).toHaveCount(0);
+      await expect(page).toHaveURL(/\/app\/fuel$/);
+    } finally {
+      release();
+    }
+    await expect(title).toBeVisible();
+    await expect(page).toHaveURL(/\/app\/fuel$/);
+    await expect(page.getByLabel(t("emailLabel"))).toHaveCount(0);
+  });
+
+  for (const status of [401, 503]) {
+    test(`whoami returning ${status} leaves loading and allows sign-in`, async ({ page }) => {
+      await page.route("**/api/v1/auth/whoami", (route) => route.fulfill({ status }));
+      await page.goto("/app/fuel");
+      await expect(page.getByLabel(t("emailLabel"))).toBeVisible();
+      await expect(page).toHaveURL("/");
+      await expect(page.getByText(t("viewLoadingLabel"))).toHaveCount(0);
+    });
+  }
+});
