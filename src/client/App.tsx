@@ -407,29 +407,24 @@ export function App() {
   useEffect(() => {
     if (!validSelectedVehicleId || !identity) {
       setServiceRecords([]);
-      return;
-    }
-    listServiceRecords(validSelectedVehicleId).then(setServiceRecords).catch(() =>
-      setError(t("genericError"))
-    );
-  }, [validSelectedVehicleId, identity]);
-
-  useEffect(() => {
-    if (!validSelectedVehicleId || !identity) {
       setFuelRecords([]);
       return;
     }
-    // A fill-up may have been confirmed in Telegram while the app was in the background.
+    // Telegram can add records while the app is in the background.
     let revision = 0;
     const reload = () => {
       const current = ++revision;
-      listFuelRecords(validSelectedVehicleId, distanceUnit).then((records) => {
-        if (current === revision) setFuelRecords(records);
-      }).catch(() => {
+      const reportError = () => {
         if (current === revision && !document.hidden && navigator.onLine) {
           setError(t("genericError"));
         }
-      });
+      };
+      listServiceRecords(validSelectedVehicleId).then((records) => {
+        if (current === revision) setServiceRecords(records);
+      }).catch(reportError);
+      listFuelRecords(validSelectedVehicleId, distanceUnit).then((records) => {
+        if (current === revision) setFuelRecords(records);
+      }).catch(reportError);
     };
     const resume = () => {
       if (!document.hidden && navigator.onLine) reload();

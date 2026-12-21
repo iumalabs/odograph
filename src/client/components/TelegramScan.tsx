@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { t } from "../i18n/strings";
 import { CameraIcon } from "../design/icons";
 
-type Pairing = { vehicleId: string; linked: number };
+type Pairing = { vehicleId: string; linked: number; serviceEnabled?: number };
 type Reading = { odometer: number | null; volume: number | null; cost: number | null };
 export function TelegramScan(
   { vehicleId, unit, currency, apply }: {
@@ -78,7 +78,7 @@ export function TelegramScan(
       setBusy(false);
     }
   }
-  async function pair(action: "pair" | "confirm" | "unlink") {
+  async function pair(action: "pair" | "confirm" | "unlink" | "service") {
     setBusy(true);
     setInvalid(false);
     try {
@@ -94,6 +94,8 @@ export function TelegramScan(
             }
             : action === "confirm"
             ? { action, pin }
+            : action === "service"
+            ? { action, enabled: !pairing?.serviceEnabled }
             : { action },
         ),
       });
@@ -104,7 +106,9 @@ export function TelegramScan(
       if (!res.ok) throw Error();
       setPin("");
       setPairUrl(action === "pair" ? (await res.json() as { url: string }).url : "");
-      setPairing(action === "unlink" ? null : { vehicleId, linked: +(action === "confirm") });
+      if (action !== "service") {
+        setPairing(action === "unlink" ? null : { vehicleId, linked: +(action === "confirm") });
+      }
       refresh((v) => v + 1);
     } catch {
       setError(true);
@@ -126,11 +130,20 @@ export function TelegramScan(
               : other
               ? t("pairOther")
               : pairing.linked
-              ? t("pairActive")
+              ? t(pairing.serviceEnabled ? "pairServiceActive" : "pairActive")
               : t("pairPending")}
           </div>
           {invalid && <div role="alert">{t("pairInvalid")}</div>}
         </div>
+        {!other && !!pairing.linked && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => pair("service")}
+          >
+            {t(pairing.serviceEnabled ? "pairServiceOff" : "pairServiceOn")}
+          </button>
+        )}
         {!other && !pairing.linked && (
           <>
             {pairUrl

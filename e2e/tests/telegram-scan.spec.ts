@@ -37,7 +37,7 @@ test("mobile Telegram draft requires review before save", async ({ authedPage: p
 test("pair a private chat, correct a wrong code and revoke from mobile", async ({ authedPage: page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await addVehicle(page, { name: "Forester" });
-  let pairing: null | { vehicleId: string; linked: number } = null;
+  let pairing: null | { vehicleId: string; linked: number; serviceEnabled?: number } = null;
   await page.route("**/api/v1/fuel-scans/vehicle/**", (route) => {
     const request = route.request();
     if (request.method() === "GET") {
@@ -51,7 +51,8 @@ test("pair a private chat, correct a wrong code and revoke from mobile", async (
     if (data.action === "confirm") {
       if (data.pin !== "123456") return route.fulfill({ status: 400 });
       pairing!.linked = 1;
-    } else pairing = null;
+    } else if (data.action === "service") pairing!.serviceEnabled = +data.enabled;
+    else pairing = null;
     return route.fulfill({ status: 204 });
   });
   await page.getByRole("button", { name: t("quickFuel"), exact: true }).click();
@@ -67,7 +68,11 @@ test("pair a private chat, correct a wrong code and revoke from mobile", async (
   await pin.fill("123456");
   await page.getByRole("button", { name: t("pairConfirm") }).click();
   await expect(page.getByText(t("pairActive"))).toBeVisible();
+  await page.getByRole("button", { name: t("pairServiceOn") }).click();
+  await expect(page.getByText(t("pairServiceActive"))).toBeVisible();
   await page.reload();
+  await expect(page.getByText(t("pairServiceActive"))).toBeVisible();
+  await page.getByRole("button", { name: t("pairServiceOff") }).click();
   await expect(page.getByText(t("pairActive"))).toBeVisible();
   await page.getByRole("button", { name: t("scanEnd") }).click();
   await expect(page.getByRole("button", { name: t("pairStart") })).toBeVisible();
