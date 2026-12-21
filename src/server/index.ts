@@ -1,3 +1,4 @@
+import { cleanupTelegramUploads } from "./attachments/telegram";
 import { fuelScans } from "./routes/v1/fuel-scans";
 import { expireFuelScans } from "./db/repository";
 import * as Sentry from "@sentry/cloudflare";
@@ -125,6 +126,7 @@ const handler = {
     await evaluateAllReminders(env);
     await evaluateAllDocumentReminders(env);
     await expireFuelScans(env.DB);
+    await cleanupTelegramUploads(env.DB, env.ATTACHMENTS);
   },
 } satisfies ExportedHandler<Env>;
 

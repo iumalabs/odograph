@@ -1,6 +1,13 @@
 import {
+  MAX_TELEGRAM_PHOTOS,
+  saveWithPhotos,
+  type TelegramMedia,
+} from "../../attachments/telegram";
+import {
+  type FuelRecordInput,
   saveTelegramRecord,
   type ScanValues,
+  type ServiceRecordInput,
   setTelegramDraft,
   type TelegramLink,
   telegramLink,
@@ -18,6 +25,7 @@ type Draft = ScanValues & {
   unit: "km" | "mi";
   editing?: Field;
   manual: Field[];
+  photos?: string[];
 };
 export type BotMessage = {
   chat: { type: string; id: number };
@@ -43,6 +51,12 @@ function words(ru: boolean) {
         performedBy: "Исполнитель",
       },
       save: "✅ Сохранить",
+      attach: "📎 Сохранить с фото",
+      without: "✅ Сохранить без фото",
+      uploaded: "Прикреплено фото",
+      full: "В черновике уже 6 фото. Сохраните или отмените его.",
+      uploadFailed:
+        "Не удалось подтвердить сохранение с фото. Проверьте журнал или повторите попытку.",
       cancel: "❌ Отмена",
       start: "⛽ Заправка",
       service: "🔧 Ремонт и ТО",
@@ -79,6 +93,11 @@ function words(ru: boolean) {
         performedBy: "Performed by",
       },
       save: "✅ Save",
+      attach: "📎 Save with photos",
+      without: "✅ Save without photos",
+      uploaded: "Photos attached",
+      full: "This draft already has six photos. Save or cancel it.",
+      uploadFailed: "Could not confirm saving with photos. Check the log or try again.",
       cancel: "❌ Cancel",
       start: "⛽ Fill-up",
       service: "🔧 Repair & service",
@@ -165,7 +184,18 @@ function edit(d: Draft, field: Field, text: string, w: Words) {
   delete d.editing;
   return true;
 }
+function saveOptions(link: TelegramLink, d: Draft, w: Words) {
+  const suffix = " #" + link.version.slice(0, 8);
+  const count = d.photos?.length ?? 0;
+  return {
+    plain: (count ? w.without : w.save) + suffix,
+    attach: count ? w.attach + " (" + count + ")" + suffix : null,
+  };
+}
 function review(link: TelegramLink, d: Draft, w: Words, notice = ""): Reply {
+  const options = saveOptions(link, d, w);
+  const saveRows = [[options.plain]];
+  if (options.attach) saveRows.push([options.attach]);
   const f = w.fields;
   const units: Record<Field, string> = {
     description: "",
@@ -182,7 +212,7 @@ function review(link: TelegramLink, d: Draft, w: Words, notice = ""): Reply {
     ]];
     if (d.editing === "performedBy") rows.unshift([w.self, w.shop]);
     if (d.editing && optional(d.editing)) rows.unshift([w.clear]);
-    if (d.description && !d.editing) rows.unshift([w.save + " #" + link.version.slice(0, 8)]);
+    if (d.description && !d.editing) rows.unshift(...saveRows);
     const values = { ...d, performedBy: d.performedBy ? w[d.performedBy] : null };
     const lines = serviceFields.map((k) =>
       f[k] + " · " + (values[k] ?? "—") + (k === "odometer" || k === "cost" ? " " + units[k] : "")
@@ -200,7 +230,7 @@ function review(link: TelegramLink, d: Draft, w: Words, notice = ""): Reply {
   const lines = fuelFields.map((k) => f[k] + " · " + (d[k] ?? "—") + " " + units[k]);
   const rows = [[f.odometer, f.volume], [f.cost, f.date], [w.cancel]];
   const complete = d.odometer !== null && d.volume !== null && d.cost !== null;
-  if (complete && !d.editing) rows.unshift([w.save + " #" + link.version.slice(0, 8)]);
+  if (complete && !d.editing) rows.unshift(...saveRows);
   const hint = d.editing
     ? w.enter + " · " + f[d.editing] + " " +
       (units[d.editing] || "YYYY-MM-DD")
@@ -213,6 +243,7 @@ export async function pairedMessage(
   chat: string,
   m: BotMessage,
   recognize: (file: string, unit: "km" | "mi", service: boolean) => Promise<ScanValues>,
+  media?: TelegramMedia,
 ): Promise<Reply | null> {
   const w = words(!m.from?.language_code || m.from.language_code.startsWith("ru"));
   const text = m.text?.trim() ?? "";
@@ -262,7 +293,9 @@ export async function pairedMessage(
       const fields = d.kind === "service" ? serviceFields : fuelFields;
       const field = fields.find((k) => text === w.fields[k]);
       if (file) {
-        if (!await setTelegramDraft(db, link, JSON.stringify(d), true)) {
+        const photos = [...new Set([...(d.photos ?? []), file])];
+        if (photos.length > MAX_TELEGRAM_PHOTOS) return review(link, d, w, w.full);
+        if (!await setTelegramDraft(db, link, JSON.stringify({ ...d, photos }), true)) {
           const next = await telegramLink(db, chat);
           if (next?.version === link.version) return review(link, d, w, w.limit);
           continue;
@@ -273,34 +306,45 @@ export async function pairedMessage(
           values: values && Object.values(values).some((v) => v !== null) ? values : null,
         };
         continue;
-      } else if (text.startsWith(w.save)) {
-        if (text !== w.save + " #" + link.version.slice(0, 8) || d.editing) {
-          return review(link, d, w, w.stale);
-        }
+      } else if (text.startsWith(w.save) || text.startsWith(w.attach)) {
+        const options = saveOptions(link, d, w);
+        const attach = options.attach === text;
+        if ((!attach && text !== options.plain) || d.editing) return review(link, d, w, w.stale);
+        let input: ServiceRecordInput | FuelRecordInput;
         if (d.kind === "service") {
           if (!d.description) return review(link, d, w, w.missing);
-          const ok = await saveTelegramRecord(db, link, {
+          input = {
             serviceDate: d.date,
             description: d.description,
             notes: d.notes ?? null,
             performedBy: d.performedBy ?? null,
             cost: d.cost,
             odometerReading: d.odometer,
-          });
-          return ok ? home(w.serviceSaved) : { text: w.stale };
+          };
+        } else {
+          if (d.odometer === null || d.volume === null || d.cost === null) {
+            return review(link, d, w, w.missing);
+          }
+          input = {
+            fuelDate: d.date,
+            odometerReading: d.odometer,
+            volume: d.volume,
+            cost: d.cost,
+            station: null,
+            notes: null,
+          };
         }
-        if (d.odometer === null || d.volume === null || d.cost === null) {
-          return review(link, d, w, w.missing);
+        const saved = d.kind === "service" ? w.serviceSaved : w.saved;
+        if (attach) {
+          if (!media || !d.photos?.length) return review(link, d, w, w.uploadFailed);
+          try {
+            const ok = await saveWithPhotos(db, link, input, d.photos, media);
+            return ok ? home(saved + " " + w.uploaded + ": " + d.photos.length) : { text: w.stale };
+          } catch {
+            return review(link, d, w, w.uploadFailed);
+          }
         }
-        const ok = await saveTelegramRecord(db, link, {
-          fuelDate: d.date,
-          odometerReading: d.odometer,
-          volume: d.volume,
-          cost: d.cost,
-          station: null,
-          notes: null,
-        });
-        return ok ? home(w.saved) : { text: w.stale };
+        return await saveTelegramRecord(db, link, input) ? home(saved) : { text: w.stale };
       } else if (field) d.editing = field;
       else if (fuel || service || text === "/start") {
         if (d.kind === "service" && !d.description) d.editing = "description";
