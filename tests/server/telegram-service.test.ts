@@ -1,15 +1,19 @@
+import { cleanupTelegramUploads, type TelegramMedia } from "../../src/server/attachments/telegram";
 import { env, SELF } from "cloudflare:test";
 import { expect, it } from "vitest";
 import { fuelScans } from "../../src/server/routes/v1/fuel-scans";
 import { pairedMessage, type Reply } from "../../src/server/routes/v1/telegram-fuel";
 import {
+  abandonedTelegramUploads,
   challengeTelegram,
   confirmTelegram,
+  listAttachmentsForServiceRecord,
   listFuelRecordsWithEconomy,
   listServiceRecords,
   saveTelegramRecord,
   setTelegramDraft,
   setTelegramService,
+  stageTelegramUpload,
   startTelegramPair,
   telegramLink,
   type TenantContext,
@@ -38,23 +42,36 @@ async function setup() {
       headers: { ...headers, "X-Odograph": marker },
       body: JSON.stringify({ action: "service", enabled }),
     }, env);
+  const media: TelegramMedia = {
+    bucket: env.ATTACHMENTS,
+    download: () => Promise.resolve(new Uint8Array([255, 216, 255, 217])),
+  };
   const send = async (text: string, language_code = "ru") => {
     const reply = await pairedMessage(db, chat, {
       chat: { type: "private", id: 33 },
       from: { language_code },
-      ...(text === "photo" ? { photo: [{ file_id: "receipt" }] } : { text }),
+      ...(text.startsWith("photo") ? { photo: [{ file_id: text }] } : { text }),
     }, (_file, _unit, service) => {
       expect(service).toBe(true);
       return Promise.resolve({ odometer: 56007, volume: 10, cost: 9800 });
-    });
+    }, media);
     return reply!;
   };
-  return { owner, id, chat, send, toggle, records: () => listServiceRecords(db, owner, id) };
+  return {
+    owner,
+    id,
+    chat,
+    send,
+    toggle,
+    media,
+    headers,
+    records: () => listServiceRecords(db, owner, id),
+  };
 }
-function saveButton(reply: Reply) {
+function saveButton(reply: Reply, icon = "✅") {
   const markup = reply.reply_markup;
   if (!markup || !("keyboard" in markup)) throw Error("No review keyboard");
-  const save = markup.keyboard.flat().find((key) => key.startsWith("✅"));
+  const save = markup.keyboard.flat().find((key) => key.startsWith(icon));
   expect(save).toBeDefined();
   return save!;
 }
@@ -121,6 +138,9 @@ it("merges invoice readings, preserves corrections and only commits the latest r
     notes: "Фильтр включён",
   }]);
   expect(await listFuelRecordsWithEconomy(db, owner, id)).toHaveLength(0);
+  expect(await listAttachmentsForServiceRecord(db, owner, (await records())[0]!.id)).toHaveLength(
+    0,
+  );
 });
 it("supports minimal service entries and normal duplicate classification", async () => {
   const { send, toggle, records } = await setup();
@@ -144,4 +164,76 @@ it("supports minimal service entries and normal duplicate classification", async
     odometerReading: null,
   });
   expect(entries.some((e) => e.duplicateOfId === original.id)).toBe(true);
+});
+
+it("keeps the repair draft on partial upload failure and attaches each file once on retry", async () => {
+  const { send, toggle, media, records, owner, headers } = await setup();
+  await toggle(true);
+  await send("/service");
+  await send("Замена фар");
+  const first = saveButton(await send("photo"), "📎");
+  const next = await send("photo2");
+  const save = saveButton(next, "📎");
+  expect(save).toContain("(2)");
+  const objects = async () =>
+    (await env.ATTACHMENTS.list({ prefix: "tenants/" + owner.tenantId + "/" })).objects;
+  const download = media.download;
+  media.download = (file) =>
+    file === "photo2" ? Promise.reject(Error("unavailable")) : download(file);
+  expect((await send(first)).text).toContain("изменились");
+  expect((await send(save)).text).toContain("Не удалось");
+  expect(await objects()).toHaveLength(0);
+  expect(await records()).toHaveLength(0);
+  media.download = download;
+  await Promise.all([send(save), send(save)]);
+  expect(await records()).toHaveLength(1);
+  const record = (await records())[0]!;
+  const files = await listAttachmentsForServiceRecord(db, owner, record.id);
+  expect(files).toHaveLength(2);
+  expect(await objects()).toHaveLength(2);
+  expect(await abandonedTelegramUploads(db, record.id)).toHaveLength(0);
+  const url = "https://example.org/api/v1/service-records/" + record.id;
+  const image = await SELF.fetch(url + "/attachments/" + files[0]!.id, { headers });
+  expect(image.status).toBe(200);
+  expect(image.headers.get("Content-Type")).toBe("image/jpeg");
+  expect((await SELF.fetch(url, { headers, method: "DELETE" })).ok).toBe(true);
+  expect(await objects()).toHaveLength(0);
+});
+it("cleans up a service upload if access is revoked during download", async () => {
+  const { send, toggle, media, records, owner } = await setup();
+  await toggle(true);
+  await send("/service");
+  await send("Замена фильтра");
+  const save = saveButton(await send("photo"), "📎");
+  const download = media.download;
+  media.download = async (file) => {
+    await toggle(false);
+    return download(file);
+  };
+  expect((await send(save)).text).toContain("изменились");
+  expect(await records()).toHaveLength(0);
+  expect((await env.ATTACHMENTS.list({ prefix: "tenants/" + owner.tenantId + "/" })).objects)
+    .toHaveLength(0);
+});
+it("preserves live upload markers and removes abandoned files idempotently", async () => {
+  const recordId = crypto.randomUUID(), r2Key = "test/" + recordId;
+  await stageTelegramUpload(db, { recordId, files: [{ id: "test", r2Key, size: 1 }] });
+  await env.ATTACHMENTS.put(r2Key, "x");
+  await cleanupTelegramUploads(db, env.ATTACHMENTS);
+  expect(await env.ATTACHMENTS.head(r2Key)).not.toBeNull();
+  await cleanupTelegramUploads(db, env.ATTACHMENTS, recordId);
+  await cleanupTelegramUploads(db, env.ATTACHMENTS, recordId);
+  expect(await env.ATTACHMENTS.head(r2Key)).toBeNull();
+  expect(await abandonedTelegramUploads(db, recordId)).toHaveLength(0);
+});
+
+it("counts only distinct accepted photos on the review keyboard", async () => {
+  const { send, toggle } = await setup();
+  await toggle(true);
+  await send("/service");
+  await send("Осмотр");
+  for (let i = 0; i < 6; i++) await send("photo1");
+  const limited = await send("photo2");
+  expect(limited.text).toContain("Лимит");
+  expect(saveButton(limited, "📎")).toContain("(1)");
 });

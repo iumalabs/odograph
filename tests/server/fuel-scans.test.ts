@@ -1,3 +1,5 @@
+import { telegramJpeg } from "../../src/server/attachments/telegram";
+import { buildFixtureJpeg } from "./fixtures/jpeg";
 import { pairedMessage } from "../../src/server/routes/v1/telegram-fuel";
 import { createExecutionContext, env, SELF, waitOnExecutionContext } from "cloudflare:test";
 import { describe, expect, it, vi } from "vitest";
@@ -7,6 +9,7 @@ import {
   claimFuelScan,
   confirmTelegram,
   endFuelScan,
+  listAttachmentsForFuelRecord,
   listFuelRecordsWithEconomy,
   mergeFuelPhoto,
   readFuelScan,
@@ -187,11 +190,12 @@ it("pairs through the owner, merges photos and saves only the reviewed revision 
     expect(res.status).toBe(200);
     return responses.at(-1)!;
   }
+  const jpeg = buildFixtureJpeg({ includeExif: true });
   vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
     if (url.includes("getFile")) {
-      return Response.json({ result: { file_path: "photos/a.jpg", file_size: 3 } });
+      return Response.json({ result: { file_path: "photos/a.jpg", file_size: jpeg.length } });
     }
-    if (url.includes("a.jpg")) return new Response(new Uint8Array([255, 216, 255]));
+    if (url.includes("a.jpg")) return new Response(jpeg.slice());
     responses.push(JSON.parse(String(init.body)));
     return Promise.resolve(Response.json({ ok: true }));
   });
@@ -213,7 +217,7 @@ it("pairs through the owner, merges photos and saves only the reviewed revision 
     expect(first.reply_markup?.keyboard?.flat().join()).not.toContain("Сохранить");
     await send(photo, 124, sequence);
     expect(run).toHaveBeenCalledOnce();
-    const second = await send(photo);
+    const second = await send({ photo: [{ file_id: "pump" }] });
     expect(second.text).toContain("3200 KGS");
     expect(second.text).toContain("12000 km");
     const old = second.reply_markup!.keyboard![0]![0]!;
@@ -224,9 +228,34 @@ it("pairs through the owner, merges photos and saves only the reviewed revision 
     expect(edited.text).toContain("3180.5 KGS");
     expect((await send(old)).text).toContain("изменились");
     expect(await records()).toHaveLength(0);
-    const save = edited.reply_markup!.keyboard![0]![0]!;
+    const plain = edited.reply_markup!.keyboard![0]![0]!;
+    expect(plain).toContain("без фото");
+    const save = edited.reply_markup!.keyboard![1]![0]!;
+    expect(save).toContain("с фото (2)");
+    const objects = async () =>
+      (await env.ATTACHMENTS.list({ prefix: "tenants/" + owner.tenantId + "/" })).objects;
+    expect(await objects()).toHaveLength(0);
     expect((await send(save)).text).toContain("сохранена");
     await send(save);
+    await send(plain);
+    const record = (await records())[0]!;
+    const attachments = await listAttachmentsForFuelRecord(env.DB, owner, record.id);
+    expect(attachments).toHaveLength(2);
+    for (const file of attachments) {
+      const object = await env.ATTACHMENTS.get(file.r2Key);
+      expect(new Uint8Array(await object!.arrayBuffer())).toEqual(
+        buildFixtureJpeg({ includeExif: false }),
+      );
+      expect(object!.size).toBe(file.size);
+    }
+    expect(await objects()).toHaveLength(2);
+    expect(
+      await listAttachmentsForFuelRecord(
+        env.DB,
+        { ...owner, tenantId: crypto.randomUUID() },
+        record.id,
+      ),
+    ).toHaveLength(0);
     expect(await records()).toMatchObject([{ volume: 43, cost: 3180.5, odometerReading: 12000 }]);
     await send("/fuel");
     await send("Пробег");
@@ -321,4 +350,31 @@ it("isolates pairings, merges an album in reverse order and rejects concurrent s
   expect((await send("/fuel"))?.text).not.toContain("456 mi");
   await send("/unlink");
   expect(await send("/fuel")).toBeNull();
+});
+
+it("rejects invalid JPEG signatures, oversized downloads and incorrect Telegram file lengths", async () => {
+  const bytes = new Uint8Array([255, 216, 255, 217]);
+  let size = bytes.length;
+  const fetchPhoto = vi.fn((url: string) =>
+    Promise.resolve(
+      url.includes("getFile")
+        ? Response.json({ result: { file_path: "photos/test.jpg", file_size: size } })
+        : new Response(bytes.slice()),
+    )
+  );
+  vi.stubGlobal("fetch", fetchPhoto);
+  try {
+    size = 4 * 1024 * 1024 + 1;
+    await expect(telegramJpeg("test", "id")).rejects.toThrow();
+    expect(fetchPhoto).toHaveBeenCalledOnce();
+    size = 3;
+    await expect(telegramJpeg("test", "id")).rejects.toThrow();
+    size = 5;
+    await expect(telegramJpeg("test", "id")).rejects.toThrow();
+    size = bytes.length;
+    bytes[0] = 0;
+    await expect(telegramJpeg("test", "id")).rejects.toThrow();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
