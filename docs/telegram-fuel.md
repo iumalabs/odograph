@@ -1,4 +1,4 @@
-# Telegram fuel logging
+# Telegram fuel and service logging
 
 ## Save fill-ups in chat
 
@@ -17,6 +17,19 @@
    vehicle, display currency or time zone. These last two come from your browser settings in
    Odograph at pairing. No currency conversion is performed.
 
+## Save a repair or maintenance visit
+
+After pairing, select **Allow service entries** in Fuel. This is off by default for every chat. Send
+`/service` or `/repair`, then describe the work. The date defaults to today in your linked time
+zone. Tap **Date** to change it. Mileage, total, notes and who performed the work are optional.
+Select an optional field and tap **Clear** to remove it. You can send a service invoice photo after
+starting the service draft to read the total and odometer. Scans do not attach the original photo to
+the record.
+
+Review and save to the service journal. Finish or cancel the current draft before switching between
+fuel and service. **Disable service entries** discards a pending service draft and leaves fuel
+logging available. The same photo limits and draft expiry apply to both operations.
+
 ## One-time web import
 
 For an unlinked account choose **One-time import** in Fuel. Open Telegram, press Start and send
@@ -28,7 +41,7 @@ fields and save. Keep the single-use link private. This mode grants no permissio
 1. Create a dedicated bot using BotFather. Use separate bots in preview and production. Set the
    Worker secrets `TELEGRAM_BOT_NAME` (username without @), `TELEGRAM_BOT_TOKEN` and
    `TELEGRAM_WEBHOOK_SECRET` (an independent random value, for example 32 random bytes in hex).
-2. Apply migrations through 0024 and release via the [deployment workflow](deployment.md). The
+2. Apply migrations through 0025 and release via the [deployment workflow](deployment.md). The
    preview and production configurations include the AI binding. The local development configuration
    leaves AI disconnected. Without the binding or bot settings, the import controls stay hidden.
 3. Register the public HTTPS endpoint with
@@ -53,8 +66,9 @@ if (!(await response.json()).ok) throw Error("Webhook registration failed")
 
 4. Verify the complete flow with a test vehicle and two known readings. Confirm that the draft
    cannot create a record until the user confirms. Existing message-only webhooks need no changes.
-   For local checks run `deno task test tests/server/fuel-scans.test.ts` and, from e2e,
-   `deno task test telegram-scan.spec.ts`. These checks use simulated external responses.
+   For local checks run
+   `deno task test tests/server/fuel-scans.test.ts tests/server/telegram-service.test.ts` and, from
+   e2e, `deno task test telegram-scan.spec.ts`. These checks use simulated external responses.
 
 ## Data handling
 
