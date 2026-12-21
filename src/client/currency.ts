@@ -15,7 +15,7 @@ export function currencySymbol(currency: Currency): string {
   return CURRENCY_SYMBOLS[currency];
 }
 
-function readStoredCurrency(): Currency {
+export function readStoredCurrency(): Currency {
   const stored = localStorage.getItem(STORAGE_KEY);
   return stored === "EUR" || stored === "KGS" || stored === "GBP" ? stored : "USD";
 }

@@ -33,3 +33,42 @@ test("mobile Telegram draft requires review before save", async ({ authedPage: p
   await page.locator("nav").getByRole("button", { name: t("settingsNavLabel") }).click();
   await expect(page).toHaveURL(/\/app\/settings$/);
 });
+
+test("pair a private chat, correct a wrong code and revoke from mobile", async ({ authedPage: page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await addVehicle(page, { name: "Forester" });
+  let pairing: null | { vehicleId: string; linked: number } = null;
+  await page.route("**/api/v1/fuel-scans/vehicle/**", (route) => {
+    const request = route.request();
+    if (request.method() === "GET") {
+      return route.fulfill({ json: { enabled: true, pairing, draft: null } });
+    }
+    const data = request.postDataJSON();
+    if (data.action === "pair") {
+      pairing = { vehicleId: request.url().split("/").at(-2)!, linked: 0 };
+      return route.fulfill({ json: { url: "https://t.me/demo?start=link_test" } });
+    }
+    if (data.action === "confirm") {
+      if (data.pin !== "123456") return route.fulfill({ status: 400 });
+      pairing!.linked = 1;
+    } else pairing = null;
+    return route.fulfill({ status: 204 });
+  });
+  await page.getByRole("button", { name: t("quickFuel"), exact: true }).click();
+  await page.getByRole("button", { name: t("pairStart") }).click();
+  await expect(page.getByRole("link", { name: new RegExp(t("scanOpen")) })).toHaveAttribute(
+    "href",
+    "https://t.me/demo?start=link_test",
+  );
+  const pin = page.getByLabel(t("pairCode"));
+  await pin.fill("234567");
+  await page.getByRole("button", { name: t("pairConfirm") }).click();
+  await expect(page.getByText(t("pairInvalid"))).toBeVisible();
+  await pin.fill("123456");
+  await page.getByRole("button", { name: t("pairConfirm") }).click();
+  await expect(page.getByText(t("pairActive"))).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(t("pairActive"))).toBeVisible();
+  await page.getByRole("button", { name: t("scanEnd") }).click();
+  await expect(page.getByRole("button", { name: t("pairStart") })).toBeVisible();
+});
