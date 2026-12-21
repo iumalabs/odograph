@@ -3,6 +3,7 @@
 // through a TenantContext produced by the session middleware, never a bare
 // id, and reaches D1 only by calling functions exported from here.
 
+import { randomInt } from "node:crypto";
 import { sendReminderDueEmail } from "../email/reminder-notification";
 import { sendReminderPushNotification } from "../push/send-reminder-push";
 import { deserializeVapidKeys } from "web-push-browser";
@@ -3955,7 +3956,7 @@ export async function startTelegramPair(
 }
 
 export async function challengeTelegram(db: D1Database, token: string, chat: string) {
-  const pin = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0]! % 900000);
+  const pin = String(randomInt(100_000, 1_000_000));
   await db.prepare("DELETE FROM telegram_fuel WHERE chat=? AND expires<=unixepoch()").bind(chat)
     .run();
   const r = await db.prepare(`UPDATE telegram_fuel SET chat=?,pin=?,challenge=NULL

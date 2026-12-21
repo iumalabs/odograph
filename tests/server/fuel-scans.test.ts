@@ -267,7 +267,9 @@ it("isolates pairings, merges an album in reverse order and rejects concurrent s
   expect(await startTelegramPair(db, other, id, "USD", "UTC")).toBeNull();
   const pair = async () => {
     const key = (await startTelegramPair(db, owner, id, "USD", "UTC"))!;
-    return (await challengeTelegram(db, key, chat))!;
+    const code = await challengeTelegram(db, key, chat);
+    expect(code).toMatch(/^[1-9]\d{5}$/);
+    return code!;
   };
   const locked = await pair();
   for (let i = 0; i < 5; i++) expect(await confirmTelegram(db, owner, id, "000000")).toBe(false);
