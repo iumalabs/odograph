@@ -1208,18 +1208,20 @@ const SERVICE_RECORD_COLUMNS =
  * local repro: "no such column" for both `alias.col` and the unaliased `table.col` forms). Own
  * rowid is looked up via a small independent nested SELECT, not correlation.
  */
-async function insertServiceRecordWithDuplicateDetection(
+function serviceInsertStatements(
   db: D1Database,
   ctx: TenantContext,
   vehicleId: string,
   id: string,
   now: string,
   input: ServiceRecordInput,
-): Promise<string | null> {
+  link?: TelegramLink,
+) {
   const insertStmt = db.prepare(
     `INSERT INTO service_records
      (id, tenant_id, vehicle_id, service_date, description, odometer_reading, cost, notes, performed_by, duplicate_of_id, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)`,
+     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?
+     ${link ? telegramSaveGuard : ""}`,
   ).bind(
     id,
     ctx.tenantId,
@@ -1232,6 +1234,7 @@ async function insertServiceRecordWithDuplicateDetection(
     input.performedBy,
     now,
     now,
+    ...(link ? telegramGuardParams(link, true) : []),
   );
   const classifyStmt = db.prepare(
     `UPDATE service_records
@@ -1250,11 +1253,7 @@ async function insertServiceRecordWithDuplicateDetection(
      RETURNING duplicate_of_id AS duplicateOfId`,
   ).bind(vehicleId, ctx.tenantId, input.serviceDate, input.description, id, id);
 
-  const batchResults = await db.batch<{ duplicateOfId: string | null }>([
-    insertStmt,
-    classifyStmt,
-  ]);
-  return batchResults[1]?.results[0]?.duplicateOfId ?? null;
+  return [insertStmt, classifyStmt];
 }
 
 /**
@@ -1273,7 +1272,7 @@ export async function createServiceRecord(
 ): Promise<ServiceRecord> {
   const id = clientId ?? crypto.randomUUID();
   const now = new Date().toISOString();
-  const duplicateOfId = await insertServiceRecordWithDuplicateDetection(
+  const statements = serviceInsertStatements(
     db,
     ctx,
     vehicleId,
@@ -1281,6 +1280,8 @@ export async function createServiceRecord(
     now,
     input,
   );
+  const results = await db.batch<{ duplicateOfId: string | null }>(statements);
+  const duplicateOfId = results[1]?.results[0]?.duplicateOfId ?? null;
   return {
     id,
     tenantId: ctx.tenantId,
@@ -1571,7 +1572,7 @@ const FUEL_DUPLICATE_ODOMETER_TOLERANCE = 5;
  * Semantic duplicate detection (constitution D-005): same vehicle/tenant, same date exactly, and
  * an odometer reading within the tolerance — the closest match wins.
  *
- * Same race (issue #45) and same fix shape as insertServiceRecordWithDuplicateDetection: insert
+ * Same race (issue #45) and same fix shape as serviceInsertStatements: insert
  * unconditionally with duplicate_of_id NULL, then classify atomically in the same db.batch() via
  * an UPDATE...RETURNING keyed off SQLite's implicit rowid (true commit order, immune to any
  * JS-side clock skew between racing requests) rather than a stale pre-insert SELECT. "Closest
@@ -1611,7 +1612,7 @@ function fuelInsertStatements(
     input.notes,
     now,
     now,
-    ...(link ? [link.userId, link.vehicleId, link.version, link.tenantId, link.unit] : []),
+    ...(link ? telegramGuardParams(link, false) : []),
   );
   const classifyStmt = db.prepare(
     `UPDATE fuel_records
@@ -3925,14 +3926,17 @@ export type TelegramLink = TenantContext & {
   unit: "km" | "mi";
   currency: string;
   zone: string;
+  serviceEnabled: number;
   draft: string | null;
   version: string;
 };
 
 export function telegramStatus(db: D1Database, ctx: TenantContext) {
-  return db.prepare(`SELECT vehicle_id AS vehicleId, expires IS NULL AS linked
-    FROM telegram_fuel WHERE user_id=? AND (expires IS NULL OR expires>unixepoch())`)
-    .bind(ctx.userId).first<{ vehicleId: string; linked: number }>();
+  return db.prepare(
+    `SELECT vehicle_id AS vehicleId, expires IS NULL AS linked,service_enabled AS serviceEnabled
+    FROM telegram_fuel WHERE user_id=? AND (expires IS NULL OR expires>unixepoch())`,
+  )
+    .bind(ctx.userId).first<{ vehicleId: string; linked: number; serviceEnabled: number }>();
 }
 
 export async function startTelegramPair(
@@ -3988,6 +3992,20 @@ export async function confirmTelegram(
   return !!r[0]?.meta.changes;
 }
 
+export async function setTelegramService(
+  db: D1Database,
+  ctx: TenantContext,
+  vehicleId: string,
+  enabled: boolean,
+) {
+  const r = await db.prepare(`UPDATE telegram_fuel SET service_enabled=?,
+ draft=CASE WHEN json_extract(draft,'$.kind')='service' THEN NULL ELSE draft END,
+ version=CASE WHEN draft IS NULL OR json_extract(draft,'$.kind')='service' OR draft_until<=unixepoch() THEN ? ELSE version END
+ WHERE user_id=? AND vehicle_id=? AND expires IS NULL AND service_enabled<>?`)
+    .bind(+enabled, crypto.randomUUID(), ctx.userId, vehicleId, +enabled).run();
+  return !!r.meta.changes;
+}
+
 export function unlinkTelegram(db: D1Database, ctx: TenantContext, vehicleId: string) {
   return db.prepare("DELETE FROM telegram_fuel WHERE user_id=? AND vehicle_id=?").bind(
     ctx.userId,
@@ -4004,7 +4022,7 @@ export async function acceptTelegramDelivery(db: D1Database, id: number) {
 
 export function telegramLink(db: D1Database, chat: string) {
   return db.prepare(`SELECT t.user_id AS userId,u.tenant_id AS tenantId,t.vehicle_id AS vehicleId,
-    v.name,v.odometer_unit AS unit,t.currency,t.zone,t.version,
+    v.name,v.odometer_unit AS unit,t.currency,t.zone,t.version,t.service_enabled AS serviceEnabled,
     CASE WHEN t.draft_until>unixepoch() THEN t.draft END AS draft
     FROM telegram_fuel t JOIN users u ON t.user_id=u.id
     JOIN vehicles v ON v.id=t.vehicle_id AND v.tenant_id=u.tenant_id
@@ -4033,15 +4051,37 @@ const telegramSaveGuard = `WHERE EXISTS (
   SELECT 1 FROM telegram_fuel t JOIN users u ON u.id=t.user_id
   JOIN vehicles v ON v.id=t.vehicle_id AND v.tenant_id=u.tenant_id
   WHERE t.user_id=? AND t.vehicle_id=? AND t.version=? AND u.tenant_id=? AND v.odometer_unit=?
-  AND t.expires IS NULL AND t.draft IS NOT NULL AND t.draft_until>unixepoch())`;
+  AND t.expires IS NULL AND t.draft IS NOT NULL AND t.draft_until>unixepoch()
+  AND COALESCE(json_extract(t.draft,'$.kind'),'fuel')=? AND t.service_enabled>=?)`;
 
-export async function saveTelegramFuel(db: D1Database, link: TelegramLink, input: FuelRecordInput) {
+function telegramGuardParams(link: TelegramLink, service: boolean) {
+  return [
+    link.userId,
+    link.vehicleId,
+    link.version,
+    link.tenantId,
+    link.unit,
+    service ? "service" : "fuel",
+    +service,
+  ];
+}
+
+export async function saveTelegramRecord(
+  db: D1Database,
+  link: TelegramLink,
+  input: FuelRecordInput | ServiceRecordInput,
+) {
   const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const statements = "serviceDate" in input
+    ? serviceInsertStatements(db, link, link.vehicleId, id, now, input, link)
+    : fuelInsertStatements(db, link, link.vehicleId, id, now, input, link);
   const results = await db.batch([
-    ...fuelInsertStatements(db, link, link.vehicleId, id, new Date().toISOString(), input, link),
+    ...statements,
     db.prepare(`UPDATE telegram_fuel SET draft=NULL,draft_until=NULL,version=?
-    WHERE user_id=? AND version=? AND EXISTS(SELECT 1 FROM fuel_records WHERE id=?)`)
-      .bind(crypto.randomUUID(), link.userId, link.version, id),
+    WHERE user_id=? AND version=? AND (EXISTS(SELECT 1 FROM fuel_records WHERE id=?)
+      OR EXISTS(SELECT 1 FROM service_records WHERE id=?))`)
+      .bind(crypto.randomUUID(), link.userId, link.version, id, id),
   ]);
   return !!results[0]?.meta.changes;
 }
