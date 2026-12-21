@@ -419,9 +419,27 @@ export function App() {
       setFuelRecords([]);
       return;
     }
-    listFuelRecords(validSelectedVehicleId, distanceUnit).then(setFuelRecords).catch(() =>
-      setError(t("genericError"))
-    );
+    // A fill-up may have been confirmed in Telegram while the app was in the background.
+    let revision = 0;
+    const reload = () => {
+      const current = ++revision;
+      listFuelRecords(validSelectedVehicleId, distanceUnit).then((records) => {
+        if (current === revision) setFuelRecords(records);
+      }).catch(() => {
+        if (current === revision && !document.hidden && navigator.onLine) {
+          setError(t("genericError"));
+        }
+      });
+    };
+    const resume = () => {
+      if (!document.hidden && navigator.onLine) reload();
+    };
+    reload();
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      revision++;
+      document.removeEventListener("visibilitychange", resume);
+    };
   }, [validSelectedVehicleId, distanceUnit, identity]);
 
   useEffect(() => {

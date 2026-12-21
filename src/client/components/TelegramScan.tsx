@@ -1,7 +1,9 @@
+import { readStoredCurrency } from "../currency";
 import { useEffect, useState } from "react";
 import { t } from "../i18n/strings";
 import { CameraIcon } from "../design/icons";
 
+type Pairing = { vehicleId: string; linked: number };
 type Reading = { odometer: number | null; volume: number | null; cost: number | null };
 export function TelegramScan(
   { vehicleId, unit, currency, apply }: {
@@ -14,6 +16,10 @@ export function TelegramScan(
   const endpoint = "/api/v1/fuel-scans/vehicle/" + encodeURIComponent(vehicleId);
   const [enabled, setEnabled] = useState(false);
   const [draft, setDraft] = useState<Reading | null>(null);
+  const [pairing, setPairing] = useState<Pairing | null>(null);
+  const [pin, setPin] = useState("");
+  const [invalid, setInvalid] = useState(false);
+  const [pairUrl, setPairUrl] = useState("");
   const [url, setUrl] = useState("");
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -25,12 +31,18 @@ export function TelegramScan(
       try {
         const res = await fetch(endpoint, { cache: "no-store" });
         if (!res.ok) throw Error();
-        const status = await res.json() as { enabled: boolean; draft: Reading | null };
+        const status = await res.json() as {
+          enabled: boolean;
+          pairing?: Pairing | null;
+          draft: Reading | null;
+        };
         if (disposed) return;
         setEnabled(status.enabled);
+        setPairing(status.pairing ?? null);
+        if (!status.pairing || status.pairing.linked) setPairUrl("");
         setDraft(status.draft);
         setError(false);
-        if (!status.draft) {
+        if ((!status.draft && !status.pairing) || status.pairing?.linked) {
           setUrl("");
           return;
         }
@@ -66,7 +78,94 @@ export function TelegramScan(
       setBusy(false);
     }
   }
-  if (!enabled) return null;
+  async function pair(action: "pair" | "confirm" | "unlink") {
+    setBusy(true);
+    setInvalid(false);
+    try {
+      const res = await fetch(endpoint + "/pair", {
+        method: "POST",
+        headers: { "X-Odograph": "scan", "Content-Type": "application/json" },
+        body: JSON.stringify(
+          action === "pair"
+            ? {
+              action,
+              currency: readStoredCurrency(),
+              zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+            }
+            : action === "confirm"
+            ? { action, pin }
+            : { action },
+        ),
+      });
+      if (action === "confirm" && res.status === 400) {
+        setInvalid(true);
+        return;
+      }
+      if (!res.ok) throw Error();
+      setPin("");
+      setPairUrl(action === "pair" ? (await res.json() as { url: string }).url : "");
+      setPairing(action === "unlink" ? null : { vehicleId, linked: +(action === "confirm") });
+      refresh((v) => v + 1);
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (!enabled && !pairing) return null;
+  if (pairing) {
+    const other = pairing.vehicleId !== vehicleId;
+    return (
+      <div className="scan">
+        <CameraIcon size={21} />
+        <div aria-live="polite">
+          <strong>{t("scanTitle")}</strong>
+          <div>
+            {error
+              ? t("scanError")
+              : other
+              ? t("pairOther")
+              : pairing.linked
+              ? t("pairActive")
+              : t("pairPending")}
+          </div>
+          {invalid && <div role="alert">{t("pairInvalid")}</div>}
+        </div>
+        {!other && !pairing.linked && (
+          <>
+            {pairUrl
+              ? <a href={pairUrl} target="_blank" rel="noreferrer">{t("scanOpen")} ↗</a>
+              : (
+                <button type="button" disabled={busy} onClick={() => pair("pair")}>
+                  {t("pairStart")}
+                </button>
+              )}
+            <input
+              className="pair-code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              aria-label={t("pairCode")}
+              placeholder={t("pairCode")}
+              value={pin}
+              onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+            />
+            <button
+              type="button"
+              disabled={busy || pin.length !== 6}
+              onClick={() => pair("confirm")}
+            >
+              {t("pairConfirm")}
+            </button>
+          </>
+        )}
+        {!other && (
+          <button type="button" disabled={busy} onClick={() => pair("unlink")}>
+            {t(pairing.linked ? "scanEnd" : "pairCancel")}
+          </button>
+        )}
+      </div>
+    );
+  }
   const values = draft
     ? [
       draft.odometer && draft.odometer + " " + unit,
@@ -82,6 +181,9 @@ export function TelegramScan(
         <div>{error ? t("scanError") : draft ? t("scanWaiting") : t("scanHint")}</div>
         {values && <strong>{values}</strong>}
       </div>
+      {!draft && (
+        <button type="button" disabled={busy} onClick={() => pair("pair")}>{t("pairStart")}</button>
+      )}
       {!draft && (
         <button type="button" disabled={busy} onClick={() => change("POST")}>
           {t("scanStart")}

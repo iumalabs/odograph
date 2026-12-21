@@ -38,8 +38,9 @@ PWA. The interface is available in English and Russian.
 ## On your phone
 
 Record a fill-up at the pump. If you lose connectivity, queued edits sync when you reconnect. With
-the optional [Telegram bot](docs/telegram-fuel.md), start a draft in Fuel and send photos of the
-odometer and pump or receipt. Review the readings in Odograph before saving.
+the optional [Telegram bot](docs/telegram-fuel.md), link your vehicle once in Fuel. Send photos of
+the odometer and pump or receipt, correct readings and confirm the fill-up directly in chat. You can
+also import photos into the web form once without linking.
 
 <p align="center">
   <img src="docs/screenshots/mobile.png" width="40%" alt="Mobile dashboard in light mode with running costs and reminders">

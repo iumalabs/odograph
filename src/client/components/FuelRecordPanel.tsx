@@ -180,6 +180,7 @@ export function FuelRecordPanel(props: FuelRecordPanelProps) {
           )}
         </div>
         <TelegramScan
+          key={vehicleId}
           vehicleId={vehicleId}
           unit={vehicleOdometerUnit}
           currency={currencySymbol}
