@@ -12,15 +12,30 @@
 3. Check the vehicle, date, units and total. Tap **Save** with the current review number. Editing or
    adding a photo invalidates older save buttons. A draft expires after 30 minutes of inactivity.
    Use `/cancel` to discard it. The bot accepts six photos per ten-minute window.
-4. Use `/unlink` or **Disconnect** in Fuel to revoke access and discard the draft. Saved records
-   remain. One account links to one chat and one vehicle. Disconnect and link again to change
-   vehicle, display currency or time zone. These last two come from your browser settings in
-   Odograph at pairing. No currency conversion is performed.
+4. Use `/unlink` or **Disconnect all vehicles** in Fuel for the active vehicle to remove the chat
+   and discard any draft. Saved records remain. Currency and time zone are shared by all vehicles in
+   a chat and come from Odograph and the browser at pairing. Disconnect and pair again to change
+   them. No currency conversion is performed.
+
+## Choose a vehicle
+
+Only the originally linked vehicle is visible by default. For another synced vehicle, open **Fuel**
+and choose **Add to Telegram**. This shares its name, year and odometer unit with the linked chat
+and allows fill-ups. Enable service entries separately for each vehicle.
+
+Send `/vehicles` or tap **Vehicles** in the chat. A check mark identifies the active vehicle. Match
+the first four characters after # to the code in Fuel if names coincide. Choose a vehicle before
+sending photos. The selection persists until you change it. Finish or cancel an open draft before
+switching. Old buttons expire after a switch.
+
+Use **Remove from Telegram** in Fuel to revoke an inactive vehicle. To remove the active vehicle
+alone, switch to another one first. Deleting the active vehicle disconnects the chat. Deleting
+another vehicle removes its permission only.
 
 ## Save a repair or maintenance visit
 
-After pairing, select **Allow service entries** in Fuel. This is off by default for every chat. Send
-`/service` or `/repair`, then describe the work. The date defaults to today in your linked time
+After pairing, select **Allow service entries** in Fuel. This is off by default for each vehicle.
+Send `/service` or `/repair`, then describe the work. The date defaults to today in your linked time
 zone. Tap **Date** to change it. Mileage, total, notes and who performed the work are optional.
 Select an optional field and tap **Clear** to remove it. You can send a service invoice photo after
 starting the service draft to read the total and odometer.
@@ -50,7 +65,7 @@ fields and save. Keep the single-use link private. This mode grants no permissio
 1. Create a dedicated bot using BotFather. Use separate bots in preview and production. Set the
    Worker secrets `TELEGRAM_BOT_NAME` (username without @), `TELEGRAM_BOT_TOKEN` and
    `TELEGRAM_WEBHOOK_SECRET` (an independent random value, for example 32 random bytes in hex).
-2. Apply migrations through 0026 and release via the [deployment workflow](deployment.md). The
+2. Apply migrations through 0027 and release via the [deployment workflow](deployment.md). The
    preview and production configurations include the AI binding. The local development configuration
    leaves AI disconnected. Without the binding or bot settings, the import controls stay hidden.
 3. Register the public HTTPS endpoint with
@@ -76,8 +91,9 @@ if (!(await response.json()).ok) throw Error("Webhook registration failed")
 4. Verify the complete flow with a test vehicle and two known readings. Confirm that the draft
    cannot create a record until the user confirms. Existing message-only webhooks need no changes.
    For local checks run
-   `deno task test tests/server/fuel-scans.test.ts tests/server/telegram-service.test.ts` and, from
-   e2e, `deno task test telegram-scan.spec.ts`. These checks use simulated external responses.
+   `deno task test tests/server/fuel-scans.test.ts tests/server/telegram-service.test.ts tests/server/telegram-vehicles.test.ts`
+   and, from e2e, `deno task test telegram-scan.spec.ts`. These checks use simulated external
+   responses.
 
 ## Data handling
 

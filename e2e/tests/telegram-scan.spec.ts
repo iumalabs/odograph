@@ -74,6 +74,38 @@ test("pair a private chat, correct a wrong code and revoke from mobile", async (
   await expect(page.getByText(t("pairServiceActive"))).toBeVisible();
   await page.getByRole("button", { name: t("pairServiceOff") }).click();
   await expect(page.getByText(t("pairActive"))).toBeVisible();
-  await page.getByRole("button", { name: t("scanEnd") }).click();
+  await page.getByRole("button", { name: t("pairUnlink") }).click();
   await expect(page.getByRole("button", { name: t("pairStart") })).toBeVisible();
+});
+
+test("share and revoke an additional vehicle without disconnecting the active chat", async ({ authedPage: page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await addVehicle(page, { name: "Outback" });
+  const pairing = {
+    vehicleId: "active",
+    linked: 1,
+    allowed: 0,
+    activeChoice: "abc",
+    serviceEnabled: 0,
+  };
+  await page.route("**/api/v1/fuel-scans/vehicle/**", (route) => {
+    if (route.request().method() === "GET") {
+      return route.fulfill({ json: { enabled: true, pairing, draft: null } });
+    }
+    const data = route.request().postDataJSON();
+    expect(data.action).toBe("vehicle");
+    expect(data.activeChoice).toBe("abc");
+    pairing.allowed = +data.enabled;
+    return route.fulfill({ status: 204 });
+  });
+  await page.getByRole("button", { name: t("quickFuel"), exact: true }).click();
+  await expect(page.getByText(t("pairOffer"))).toBeVisible();
+  await page.getByRole("button", { name: t("pairAdd") }).click();
+  await expect(page.getByText(t("pairAvailable"))).toBeVisible();
+  await expect(page.getByRole("button", { name: t("pairUnlink") })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: t("pairServiceOn") })).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: t("pairRemove") }).click();
+  await expect(page.getByText(t("pairOffer"))).toBeVisible();
+  await expect(page.getByRole("button", { name: t("pairServiceOn") })).toHaveCount(0);
 });
