@@ -3,7 +3,14 @@ import { useEffect, useState } from "react";
 import { t } from "../i18n/strings";
 import { CameraIcon } from "../design/icons";
 
-type Pairing = { vehicleId: string; linked: number; serviceEnabled?: number };
+type Pairing = {
+  vehicleId: string;
+  linked: number;
+  serviceEnabled?: number;
+  allowed?: number;
+  activeChoice?: string;
+  choice?: string;
+};
 type Reading = { odometer: number | null; volume: number | null; cost: number | null };
 export function TelegramScan(
   { vehicleId, unit, currency, apply }: {
@@ -78,7 +85,7 @@ export function TelegramScan(
       setBusy(false);
     }
   }
-  async function pair(action: "pair" | "confirm" | "unlink" | "service") {
+  async function pair(action: "pair" | "confirm" | "unlink" | "service" | "vehicle") {
     setBusy(true);
     setInvalid(false);
     try {
@@ -94,11 +101,17 @@ export function TelegramScan(
             }
             : action === "confirm"
             ? { action, pin }
+            : action === "vehicle"
+            ? { action, enabled: !pairing?.allowed, activeChoice: pairing?.activeChoice }
             : action === "service"
             ? { action, enabled: !pairing?.serviceEnabled }
             : { action },
         ),
       });
+      if (res.status === 409) {
+        refresh((v) => v + 1);
+        return;
+      }
       if (action === "confirm" && res.status === 400) {
         setInvalid(true);
         return;
@@ -106,7 +119,7 @@ export function TelegramScan(
       if (!res.ok) throw Error();
       setPin("");
       setPairUrl(action === "pair" ? (await res.json() as { url: string }).url : "");
-      if (action !== "service") {
+      if (action !== "service" && action !== "vehicle") {
         setPairing(action === "unlink" ? null : { vehicleId, linked: +(action === "confirm") });
       }
       refresh((v) => v + 1);
@@ -119,14 +132,17 @@ export function TelegramScan(
   if (!enabled && !pairing) return null;
   if (pairing) {
     const other = pairing.vehicleId !== vehicleId;
+    const canManage = !!pairing.linked && (!other || !!pairing.allowed);
     return (
       <div className="scan">
         <CameraIcon size={21} />
         <div aria-live="polite">
-          <strong>{t("scanTitle")}</strong>
+          <strong>{t("scanTitle")}{pairing.choice && " · #" + pairing.choice.slice(0, 4)}</strong>
           <div>
             {error
               ? t("scanError")
+              : other && pairing.linked
+              ? t(pairing.allowed ? "pairAvailable" : "pairOffer")
               : other
               ? t("pairOther")
               : pairing.linked
@@ -135,7 +151,16 @@ export function TelegramScan(
           </div>
           {invalid && <div role="alert">{t("pairInvalid")}</div>}
         </div>
-        {!other && !!pairing.linked && (
+        {other && !!pairing.linked && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => pair("vehicle")}
+          >
+            {t(pairing.allowed ? "pairRemove" : "pairAdd")}
+          </button>
+        )}
+        {canManage && (
           <button
             type="button"
             disabled={busy}
@@ -173,7 +198,7 @@ export function TelegramScan(
         )}
         {!other && (
           <button type="button" disabled={busy} onClick={() => pair("unlink")}>
-            {t(pairing.linked ? "scanEnd" : "pairCancel")}
+            {t(pairing.linked ? "pairUnlink" : "pairCancel")}
           </button>
         )}
       </div>
