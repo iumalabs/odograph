@@ -25,6 +25,9 @@ const en = {
   pairConfirm: "Confirm link",
   pairServiceActive:
     "Active in Telegram. Use /fuel for fill-ups, /service for maintenance or /vehicles to switch.",
+  pairStatsOn: "Allow expense access",
+  pairStatsOff: "Revoke expense access",
+  pairStatsActive: "Send /stats in Telegram to see all-time expenses, mileage and fuel economy.",
   pairRemindersOn: "Allow maintenance alerts",
   pairRemindersOff: "Turn off alerts",
   pairRemindersCancel: "Cancel alerts",
@@ -380,6 +383,10 @@ const ru = {
   pairConfirm: "Подтвердить привязку",
   pairServiceActive:
     "Выбрана в Telegram. Для заправки отправьте /fuel, для ТО — /service, для смены машины — /vehicles.",
+  pairStatsOn: "Разрешить доступ к расходам",
+  pairStatsOff: "Закрыть доступ к расходам",
+  pairStatsActive:
+    "Отправьте /stats в Telegram, чтобы увидеть расходы за всё время, пробег и расход топлива.",
   pairRemindersOn: "Включить напоминания о ТО",
   pairRemindersOff: "Отключить напоминания",
   pairRemindersCancel: "Отменить подключение",

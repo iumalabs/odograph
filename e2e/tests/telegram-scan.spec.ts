@@ -113,6 +113,7 @@ test("share and revoke an additional vehicle without disconnecting the active ch
 test("request maintenance alerts, confirm in chat and turn them off from Fuel", async ({ authedPage: page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await addVehicle(page, { name: "Outback" });
+  let statsEnabled = 0;
   let reminders = "off";
   await page.route("**/api/v1/fuel-scans/vehicle/**", (route) => {
     const req = route.request();
@@ -126,18 +127,26 @@ test("request maintenance alerts, confirm in chat and turn them off from Fuel", 
             linked: 1,
             allowed: 1,
             choice: "abcde",
+            statsEnabled,
             reminders,
           },
         },
       });
     }
     const data = req.postDataJSON();
+    if (data.action === "stats") {
+      expect(data.choice).toBe("abcde");
+      statsEnabled = +data.enabled;
+      return route.fulfill({ status: 204 });
+    }
     expect(data.action).toBe("reminders");
     expect(data.choice).toBe("abcde");
     reminders = data.enabled ? "pending" : "off";
     return route.fulfill({ status: 204 });
   });
   await page.getByRole("button", { name: t("quickFuel"), exact: true }).click();
+  await page.getByRole("button", { name: t("pairStatsOn") }).click();
+  await expect(page.getByText(t("pairStatsActive"))).toBeVisible();
   await page.getByRole("button", { name: t("pairRemindersOn") }).click();
   await expect(page.getByText(t("pairRemindersPending"))).toBeVisible();
   await page.getByRole("button", { name: t("pairRemindersCancel") }).click();
@@ -146,6 +155,9 @@ test("request maintenance alerts, confirm in chat and turn them off from Fuel", 
   reminders = "active";
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await expect(page.getByText(t("pairRemindersActive"))).toBeVisible();
+  await page.getByRole("button", { name: t("pairStatsOff") }).click();
+  await expect(page.getByRole("button", { name: t("pairStatsOn") })).toBeVisible();
+  await expect(page.getByText(t("pairStatsActive"))).toHaveCount(0);
   await page.getByRole("button", { name: t("pairRemindersOff") }).click();
   await expect(page.getByRole("button", { name: t("pairRemindersOn") })).toBeVisible();
 });
