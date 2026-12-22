@@ -84,6 +84,22 @@ webhook configuration is needed. Failed deliveries retry on the next daily check
 response removes the affected subscription. Telegram does not provide an atomic receipt with the
 database update, so a lost acknowledgement can result in a repeated alert.
 
+## Complete maintenance in chat
+
+With alerts confirmed, send `/due` for the active vehicle. The list covers the same work as the
+alerts (the last 10% of an interval and overdue tasks). Switch vehicles with `/vehicles`. To record
+work, also enable **Allow service entries** in Fuel for that vehicle.
+
+1. Tap **Done** beside the work in the reply keyboard. Alerts for the active vehicle also show this
+   shortcut when service entries are allowed and there is no open draft.
+2. Check the service date. Enter mileage and cost or send a receipt and review the readings. Mileage
+   is required for distance intervals. Cost is optional. Send `/cancel` to discard.
+3. Save with or without the photos. The bot records one service entry and shows the next targets
+   based on the confirmed date and odometer. Only the selected rule advances. If it changed during
+   review, cancel the draft and reopen `/due`.
+
+Ordinary `/service` entries do not change reminders. No webhook update is needed.
+
 ## Keep photos with a record
 
 Once all required fields are present, the reply keyboard offers **Save without photos** and **Save
