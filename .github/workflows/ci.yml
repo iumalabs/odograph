@@ -31,8 +31,13 @@ jobs:
       - name: Generate Cloudflare runtime types
         run: deno task cf-typegen
 
+      - name: Verify check timeout and failure propagation
+        timeout-minutes: 1
+        run: bash scripts/test-ci-check.sh
+
       - name: fmt, lint, typecheck, test
-        run: deno task check
+        timeout-minutes: 6
+        run: bash scripts/ci-check.sh
 
       - name: build
         run: deno task build

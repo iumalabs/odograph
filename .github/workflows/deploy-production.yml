@@ -41,7 +41,8 @@ jobs:
         run: deno task cf-typegen
 
       - name: fmt, lint, typecheck, test
-        run: deno task check
+        timeout-minutes: 6
+        run: bash scripts/ci-check.sh
 
       - name: build
         run: deno task build:production
