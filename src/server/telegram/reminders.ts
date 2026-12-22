@@ -1,4 +1,5 @@
-import type { ReminderStatusResult } from "../db/repository";
+import { sha256Hex } from "../auth/session";
+import type { ReminderRule, ReminderStatusResult } from "../db/repository";
 
 const encoder = new TextEncoder();
 async function keyFor(token: string) {
@@ -21,7 +22,17 @@ export async function sealChat(token: string, subscription: string, chat: number
   return btoa(String.fromCharCode(...iv, ...new Uint8Array(data)));
 }
 
+export async function completionButton(subscription: string, rule: ReminderRule, ru: boolean) {
+  const key = (await sha256Hex(JSON.stringify([subscription, rule.id, rule.updatedAt]))).slice(
+    0,
+    12,
+  );
+  const name = Array.from(rule.label.replace(/\s+/g, " ").trim()).slice(0, 36).join("");
+  return (ru ? "🛠 Выполнено · " : "🛠 Done · ") + name + " #" + key;
+}
+
 export type TelegramTarget = {
+  actionable: number;
   id: string;
   address: string;
   language: "ru" | "en";
@@ -31,7 +42,7 @@ export type TelegramTarget = {
 export async function sendMaintenanceAlert(
   token: string,
   target: TelegramTarget,
-  label: string,
+  rule: ReminderRule,
   result: ReminderStatusResult,
 ) {
   const ru = target.language === "ru";
@@ -42,11 +53,14 @@ export async function sendMaintenanceAlert(
   const text = [
     title,
     target.vehicle.slice(0, 300),
-    label.slice(0, 1000),
+    rule.label.slice(0, 1000),
     result.dueDate && (ru ? "Срок · " : "Due · ") + result.dueDate,
     result.dueOdometer !== null &&
     (ru ? "Пробег · " : "Due at · ") + result.dueOdometer + " " +
       (ru ? (target.unit === "km" ? "км" : "миль") : target.unit),
+    ru
+      ? "Выберите машину через /vehicles, затем откройте /due."
+      : "Select the vehicle with /vehicles, then open /due.",
     ru
       ? "Отключить для этой машины в Odograph → Топливо."
       : "Disable for this vehicle in Odograph → Fuel.",
@@ -68,7 +82,17 @@ export async function sendMaintenanceAlert(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       signal: AbortSignal.timeout(8000),
-      body: JSON.stringify({ chat_id: chat, text, link_preview_options: { is_disabled: true } }),
+      body: JSON.stringify({
+        chat_id: chat,
+        text,
+        reply_markup: target.actionable
+          ? {
+            keyboard: [[await completionButton(target.id, rule, ru)], ["/due", "/start"]],
+            resize_keyboard: true,
+          }
+          : undefined,
+        link_preview_options: { is_disabled: true },
+      }),
     });
     if (res.status === 403) return "blocked";
     return res.ok && (await res.json<{ ok: boolean }>()).ok === true ? "sent" : "failed";

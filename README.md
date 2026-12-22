@@ -49,7 +49,9 @@ For an all-time spending and fuel economy summary, choose **Allow expense access
 linked vehicle and send [`/stats`](docs/telegram-fuel.md#check-vehicle-statistics) in Telegram.
 
 To get maintenance alerts in Telegram, allow them for a linked vehicle in Fuel, select that vehicle
-with `/vehicles` and send `/reminders`. See
+with `/vehicles` and send `/reminders`. Open
+[`/due`](docs/telegram-fuel.md#complete-maintenance-in-chat) to review upcoming work and record
+completion with a receipt. See
 [notification settings](docs/telegram-fuel.md#receive-maintenance-alerts).
 
 <p align="center">

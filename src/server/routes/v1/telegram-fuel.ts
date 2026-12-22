@@ -1,3 +1,4 @@
+import { completionButton } from "../../telegram/reminders";
 import { sha256Hex } from "../../auth/session";
 import {
   MAX_TELEGRAM_PHOTOS,
@@ -6,6 +7,8 @@ import {
 } from "../../attachments/telegram";
 import {
   type FuelRecordInput,
+  listReminderRulesWithStatus,
+  type ReminderRule,
   saveTelegramRecord,
   type ScanValues,
   type ServiceRecordInput,
@@ -21,6 +24,12 @@ import {
 type Field = keyof ScanValues | "date" | "description" | "notes" | "performedBy";
 type Draft = ScanValues & {
   kind?: "service" | "fuel";
+  completion?:
+    & Pick<
+      ReminderRule,
+      "id" | "updatedAt" | "intervalDays" | "intervalDistance" | "lastDoneDate" | "lastDoneOdometer"
+    >
+    & { subscription: string };
   description?: string;
   notes?: string;
   performedBy?: "self" | "shop";
@@ -65,6 +74,13 @@ function words(ru: boolean) {
       start: "⛽ Заправка",
       vehicles: "🚗 Автомобили",
       stats: "📊 Статистика",
+      due: "📅 Ближайшее ТО",
+      next: "Следующее ТО",
+      completing:
+        "Укажите пробег и стоимость или пришлите фото чека. Проверьте дату. Сохранение перенесёт срок ТО.",
+      baseline:
+        "Проверьте дату и пробег. Укажите выполненное ТО после предыдущего, не позднее сегодняшнего дня.",
+      mileage: "Укажите пробег при выполнении ТО.",
       choose: "Выберите машину. Чтобы добавить ещё одну, откройте её раздел «Топливо» в Odograph.",
       selected: "Выбрана машина",
       back: "Назад",
@@ -111,6 +127,13 @@ function words(ru: boolean) {
       start: "⛽ Fill-up",
       vehicles: "🚗 Vehicles",
       stats: "📊 Stats",
+      due: "📅 Upcoming maintenance",
+      next: "Next maintenance",
+      completing:
+        "Enter mileage and cost or send a receipt photo. Check the date. Saving advances this reminder.",
+      baseline:
+        "Check mileage and date. Record work after the previous service and no later than today.",
+      mileage: "Enter the odometer at service.",
       choose: "Choose a vehicle. To add another, open Fuel for that vehicle in Odograph.",
       selected: "Selected vehicle",
       back: "Back",
@@ -142,8 +165,11 @@ type Words = ReturnType<typeof words>;
 function keyboard(text: string, keyboard: string[][]): Reply {
   return { text, reply_markup: { keyboard, resize_keyboard: true } };
 }
+function localDate(link: TelegramLink) {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: link.zone }).format(new Date());
+}
 function newDraft(link: TelegramLink, service: boolean): Draft {
-  const date = new Intl.DateTimeFormat("sv-SE", { timeZone: link.zone }).format(new Date());
+  const date = localDate(link);
   return {
     date,
     kind: service ? "service" : "fuel",
@@ -221,12 +247,16 @@ function review(link: TelegramLink, d: Draft, w: Words, notice = ""): Reply {
     date: "",
   };
   if (d.kind === "service") {
-    const rows = [[f.description, f.date], [f.odometer, f.cost], [f.performedBy, f.notes], [
+    const rows = [d.completion ? [f.date] : [f.description, f.date], [f.odometer, f.cost], [
+      f.performedBy,
+      f.notes,
+    ], [
       w.cancel,
     ]];
     if (d.editing === "performedBy") rows.unshift([w.self, w.shop]);
     if (d.editing && optional(d.editing)) rows.unshift([w.clear]);
-    if (d.description && !d.editing) rows.unshift(...saveRows);
+    const needsMileage = d.completion?.intervalDistance != null && d.odometer === null;
+    if (d.description && !d.editing && !needsMileage) rows.unshift(...saveRows);
     const values = { ...d, performedBy: d.performedBy ? w[d.performedBy] : null };
     const lines = serviceFields.map((k) =>
       f[k] + " · " + (values[k] ?? "—") + (k === "odometer" || k === "cost" ? " " + units[k] : "")
@@ -237,7 +267,13 @@ function review(link: TelegramLink, d: Draft, w: Words, notice = ""): Reply {
       ? w.enter + " · " + f[d.editing] + (d.editing === "date" ? " YYYY-MM-DD" : "")
       : w.review;
     return keyboard(
-      [notice, w.service + " · " + link.name, ...lines, hint].filter(Boolean).join("\n"),
+      [
+        notice,
+        w.service + " · " + link.name,
+        ...lines,
+        d.completion && !d.editing ? w.completing : hint,
+        needsMileage && !d.editing && w.mileage,
+      ].filter(Boolean).join("\n"),
       rows,
     );
   }
@@ -257,6 +293,7 @@ function home(link: TelegramLink, w: Words, notice = "") {
   return keyboard([notice, link.name + " · " + link.unit, w.help].filter(Boolean).join("\n"), [
     actions,
     [w.vehicles, w.stats],
+    ...(link.reminderGrant ? [[w.due]] : []),
   ]);
 }
 
@@ -268,6 +305,9 @@ async function vehicleMenu(
   w: Words,
 ) {
   const draft = parseDraft(link);
+  if (draft?.completion && draft.completion.subscription !== link.reminderGrant) {
+    return keyboard(w.stale, [[w.cancel]]);
+  }
   if (draft) return review(link, draft, w, w.conflict);
   const vehicles = await telegramVehicles(db, link);
   if (!vehicles.length) return { text: w.stale };
@@ -303,6 +343,104 @@ async function vehicleMenu(
   if (pages.length) rows.push(pages);
   rows.push([w.back]);
   return keyboard(w.selected + " · " + link.name + " · " + link.unit + "\n" + w.choose, rows);
+}
+
+async function maintenanceMenu(
+  db: D1Database,
+  chat: string,
+  link: TelegramLink,
+  text: string,
+  w: Words,
+  ru: boolean,
+): Promise<Reply> {
+  const draft = parseDraft(link);
+  if (draft?.completion && draft.completion.subscription !== link.reminderGrant) {
+    return keyboard(w.stale, [[w.cancel]]);
+  }
+  if (draft) return review(link, draft, w, w.conflict);
+  const subscription = link.reminderGrant;
+  if (!subscription) {
+    return home(
+      link,
+      w,
+      ru
+        ? "Сначала включите напоминания для этой машины через /reminders."
+        : "Enable alerts for this vehicle with /reminders first.",
+    );
+  }
+  const due = (await listReminderRulesWithStatus(db, link, link.vehicleId))
+    .filter((r) => r.status === "coming_up" || r.status === "overdue")
+    .sort((a, b) => (a.remainingFraction ?? 0) - (b.remainingFraction ?? 0));
+  const current = await telegramLink(db, chat);
+  if (
+    current?.reminderGrant !== subscription || current.version !== link.version ||
+    current.unit !== link.unit
+  ) return { text: w.stale };
+  if (text.startsWith("🛠 ")) {
+    if (!link.serviceEnabled) return home(link, w, w.disabled);
+    // An alert uses the language at subscription time. The chat language may have changed.
+    const buttons = await Promise.all(
+      due.map((r) => completionButton(subscription, r, text.startsWith("🛠 Выполнено"))),
+    );
+    const rule = due[buttons.indexOf(text)];
+    if (!rule) return home(link, w, w.stale + " /vehicles · /due");
+    const d = newDraft(link, true);
+    d.description = rule.label.slice(0, 300);
+    delete d.editing;
+    const { id, updatedAt, intervalDays, intervalDistance, lastDoneDate, lastDoneOdometer } = rule;
+    d.completion = {
+      subscription,
+      id,
+      updatedAt,
+      intervalDays,
+      intervalDistance,
+      lastDoneDate,
+      lastDoneOdometer,
+    };
+    const version = await setTelegramDraft(db, link, JSON.stringify(d));
+    return version ? review({ ...link, version }, d, w) : { text: w.stale };
+  }
+  if (!due.length) {
+    return home(
+      link,
+      w,
+      ru ? "Нет ближайших или просроченных работ." : "No upcoming or overdue maintenance.",
+    );
+  }
+  const size = 6;
+  const page = Math.max(1, Math.min(Math.ceil(due.length / size), Number(text.split(" ")[1]) || 1));
+  const lines = [w.due + " · " + link.name.slice(0, 200)];
+  const rows: string[][] = [];
+  for (const r of due.slice((page - 1) * size, page * size)) {
+    const icon = r.status === "overdue" ? "🔴" : "🔔";
+    const targets = [r.dueDate, r.dueOdometer !== null && r.dueOdometer + " " + link.unit].filter(
+      Boolean,
+    );
+    lines.push(icon + " " + r.label.slice(0, 200) + " · " + targets.join(" / "));
+    if (link.serviceEnabled) rows.push([await completionButton(subscription, r, ru)]);
+  }
+  if (!link.serviceEnabled) lines.push(w.disabled);
+  const pages = [];
+  if (page > 1) pages.push("/due " + (page - 1));
+  if (page * size < due.length) pages.push("/due " + (page + 1));
+  if (pages.length) rows.push(pages);
+  rows.push([w.back]);
+  return keyboard(lines.join("\n"), rows);
+}
+
+function nextMaintenance(d: Draft, w: Words) {
+  const rule = d.completion;
+  if (!rule) return "";
+  const targets = [];
+  if (rule.intervalDays != null) {
+    targets.push(
+      new Date(Date.parse(d.date) + rule.intervalDays * 86400000).toISOString().slice(0, 10),
+    );
+  }
+  if (rule.intervalDistance != null && d.odometer !== null) {
+    targets.push((d.odometer + rule.intervalDistance) + " " + d.unit);
+  }
+  return "\n" + w.next + " · " + targets.join(" / ");
 }
 
 async function stats(
@@ -367,6 +505,9 @@ export async function pairedMessage(
   const file = m.photo?.at(-1)?.file_id;
   const initial = await telegramLink(db, chat);
   if (!initial) return null;
+  if (text === w.due || /^\/due(?: \d{1,6})?$/.test(text) || text.startsWith("🛠 ")) {
+    return maintenanceMenu(db, chat, initial, text, w, ru);
+  }
   if (text === "/stats" || text === w.stats) return stats(db, chat, initial, ru);
   if (text === w.vehicles || /^\/vehicles(?: \d{1,6})?$/.test(text) || text.startsWith("🚙 ")) {
     return vehicleMenu(db, chat, initial, text, w);
@@ -385,6 +526,10 @@ export async function pairedMessage(
       return { text: w.stale };
     }
     let d = parseDraft(link);
+    if (
+      d?.completion && link.reminderGrant !== d.completion.subscription && text !== "/cancel" &&
+      text !== w.cancel
+    ) return keyboard(w.stale, [[w.cancel]]);
     if (scan) {
       if (!d || d.id !== scan.id || d.unit !== link.unit) return { text: w.stale };
       if (!scan.values) return review(link, d, w, w.failed);
@@ -431,6 +576,20 @@ export async function pairedMessage(
         let input: ServiceRecordInput | FuelRecordInput;
         if (d.kind === "service") {
           if (!d.description) return review(link, d, w, w.missing);
+          if (d.completion) {
+            const r = d.completion;
+            if (r.intervalDistance != null && d.odometer === null) {
+              return review(link, d, w, w.mileage);
+            }
+            if (
+              d.date > localDate(link) ||
+              ((r.intervalDays == null || d.date === r.lastDoneDate) &&
+                (r.intervalDistance == null || d.odometer === r.lastDoneOdometer)) ||
+              (r.intervalDays != null && r.lastDoneDate && d.date < r.lastDoneDate) ||
+              (r.intervalDistance != null && d.odometer !== null && r.lastDoneOdometer !== null &&
+                d.odometer < r.lastDoneOdometer)
+            ) return review(link, d, w, w.baseline);
+          }
           input = {
             serviceDate: d.date,
             description: d.description,
@@ -452,20 +611,22 @@ export async function pairedMessage(
             notes: null,
           };
         }
-        const saved = d.kind === "service" ? w.serviceSaved : w.saved;
+        const saved = d.kind === "service" ? w.serviceSaved + nextMaintenance(d, w) : w.saved;
+        const stale = d.completion
+          ? keyboard(w.stale + " /cancel → /due", [[w.cancel]])
+          : { text: w.stale };
         if (attach) {
           if (!media || !d.photos?.length) return review(link, d, w, w.uploadFailed);
           try {
             const ok = await saveWithPhotos(db, link, input, d.photos, media);
-            return ok
-              ? home(link, w, saved + " " + w.uploaded + ": " + d.photos.length)
-              : { text: w.stale };
+            return ok ? home(link, w, saved + "\n" + w.uploaded + ": " + d.photos.length) : stale;
           } catch {
             return review(link, d, w, w.uploadFailed);
           }
         }
-        return await saveTelegramRecord(db, link, input) ? home(link, w, saved) : { text: w.stale };
-      } else if (field) d.editing = field;
+        return await saveTelegramRecord(db, link, input) ? home(link, w, saved) : stale;
+      } else if (d.completion && field === "description") return review(link, d, w);
+      else if (field) d.editing = field;
       else if (fuel || service || text === "/start") {
         if (d.kind === "service" && !d.description) d.editing = "description";
         else delete d.editing;

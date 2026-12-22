@@ -8,6 +8,7 @@ import {
   createFuelRecord,
   createReminderRule,
   evaluateAllReminders,
+  setTelegramService,
   setTelegramVehicle,
   startTelegramPair,
   switchTelegramVehicle,
@@ -52,7 +53,7 @@ async function setup(email = false) {
     TELEGRAM_BOT_NAME: "testbot",
     AI: {},
   };
-  const calls: { chat_id: string; text: string }[] = [];
+  const calls: { chat_id: string; text: string; reply_markup?: { keyboard: string[][] } }[] = [];
   let httpStatus = 200;
   vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
     const data = JSON.parse(String(init.body));
@@ -235,4 +236,19 @@ it("delivers separate oil changes once per rule for the same vehicle", async () 
   expect(s.calls).toHaveLength(2);
   expect(s.calls.find((c) => c.text.includes(labels[0]!))?.text).toContain("Скоро ТО");
   expect(s.calls.find((c) => c.text.includes(labels[1]!))?.text).toContain("просрочено");
+});
+
+it("opens the specific service draft from an active vehicle alert", async () => {
+  const s = await setup();
+  await s.rule();
+  await setTelegramService(db, s.owner, s.id, true);
+  await s.toggle();
+  await s.command("/reminders");
+  await s.sweep();
+  const button = s.calls[0]?.reply_markup?.keyboard[0]?.[0];
+  expect(button).toContain("Выполнено");
+  await s.command(button!);
+  const draft = JSON.parse((await telegramLink(db, s.chat))!.draft!);
+  expect(draft.description).toBe("Oil filter");
+  expect(draft.completion.subscription).toBeTruthy();
 });
