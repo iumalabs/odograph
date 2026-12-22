@@ -44,6 +44,20 @@ Review and save to the service journal. Finish or cancel the current draft befor
 fuel and service. **Disable service entries** discards a pending service draft and leaves fuel
 logging available. The same photo limits and draft expiry apply to both operations.
 
+## Check vehicle statistics
+
+In **Fuel**, choose **Allow expense access** for each linked vehicle you want to check. Select one
+with `/vehicles` and send `/stats` or tap **📊 Stats** in the private chat. This also works during
+entry without changing your draft.
+
+The report covers all recorded fuel and service costs, odometer, average fuel economy and cost per
+unit of distance. It skips flagged duplicates and shows a dash when readings are insufficient. It
+uses the vehicle units and the currency selected at pairing, without exchange-rate conversion.
+
+Access starts off, independently of service entry and reminder permissions. **Revoke expense
+access** stops future reports. Removing the vehicle or unlinking also clears access. Previous
+reports remain in your Telegram history.
+
 ## Receive maintenance alerts
 
 Use **Engine oil** and **Transmission oil** in Reminders to save two separate schedules. For each,

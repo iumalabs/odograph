@@ -2779,6 +2779,15 @@ export async function computeVehicleAggregates(
   vehicleId: string,
   displayUnit?: "km" | "mi",
 ): Promise<VehicleAggregates> {
+  return (await vehicleSummary(db, ctx, vehicleId, displayUnit)).aggregates;
+}
+
+export async function vehicleSummary(
+  db: D1Database,
+  ctx: TenantContext,
+  vehicleId: string,
+  displayUnit?: "km" | "mi",
+) {
   const [serviceRecords, fuelRecords] = await Promise.all([
     listServiceRecords(db, ctx, vehicleId),
     listFuelRecordsWithEconomy(db, ctx, vehicleId, displayUnit),
@@ -2794,7 +2803,10 @@ export async function computeVehicleAggregates(
     if (record.odometerReading !== null) odometerPoints.push(record.odometerReading);
     datePoints.push(record.serviceDate);
   }
+  const maintenanceCost = totalCost;
+  let fuelCost = 0;
   for (const record of fuels) {
+    fuelCost += record.cost;
     totalCost += record.cost;
     odometerPoints.push(record.odometerReading);
     datePoints.push(record.fuelDate);
@@ -2820,7 +2832,13 @@ export async function computeVehicleAggregates(
     ? economies.reduce((sum, value) => sum + value, 0) / economies.length
     : null;
 
-  return { costPerDistance, costPerTime, averageFuelEconomy, currentOdometer };
+  return {
+    aggregates: { costPerDistance, costPerTime, averageFuelEconomy, currentOdometer },
+    fuelCost,
+    maintenanceCost,
+    totalCost,
+    count: services.length + fuels.length,
+  };
 }
 
 export type ExpenseGroupBy = "month" | "year";
@@ -3948,6 +3966,7 @@ export type TelegramLink = TenantContext & {
   currency: string;
   zone: string;
   serviceEnabled: number;
+  statsGrant: string | null;
   draft: string | null;
   version: string;
 };
@@ -3957,7 +3976,7 @@ export function telegramStatus(db: D1Database, ctx: TenantContext, vehicleId: st
     `SELECT t.vehicle_id AS vehicleId,t.expires IS NULL AS linked,
     active.choice AS activeChoice, g.choice AS choice, g.vehicle_id IS NOT NULL AS allowed,
     CASE WHEN r.id IS NULL THEN 'off' WHEN r.address IS NULL THEN 'pending' ELSE 'active' END AS reminders,
-    coalesce(g.service_enabled,0) AS serviceEnabled
+    coalesce(g.stats_enabled,0) AS statsEnabled, coalesce(g.service_enabled,0) AS serviceEnabled
     FROM telegram_fuel t
     LEFT JOIN telegram_vehicles active ON active.user_id=t.user_id AND active.vehicle_id=t.vehicle_id
     LEFT JOIN telegram_vehicles g ON g.user_id=t.user_id AND g.vehicle_id=?
@@ -4108,12 +4127,29 @@ export async function acceptTelegramDelivery(db: D1Database, id: number) {
   return !!r.meta.changes;
 }
 
+export async function setTelegramStats(
+  db: D1Database,
+  ctx: TenantContext,
+  vehicleId: string,
+  choice: string,
+  enabled: boolean,
+) {
+  const result = await db.prepare(`UPDATE telegram_vehicles SET stats_enabled=?
+    WHERE user_id=? AND vehicle_id=? AND choice=?
+    AND EXISTS(SELECT 1 FROM vehicles WHERE id=? AND tenant_id=?)
+    AND EXISTS(SELECT 1 FROM telegram_fuel WHERE user_id=? AND expires IS NULL)`)
+    .bind(+enabled, ctx.userId, vehicleId, choice, vehicleId, ctx.tenantId, ctx.userId).run();
+  return !!result.meta.changes;
+}
+
 export function telegramLink(db: D1Database, chat: string) {
   return db.prepare(`SELECT t.user_id AS userId,u.tenant_id AS tenantId,t.vehicle_id AS vehicleId,
     v.name,v.odometer_unit AS unit,t.currency,t.zone,t.version,t.service_enabled AS serviceEnabled,
+    CASE WHEN g.stats_enabled=1 THEN g.choice END AS statsGrant,
     CASE WHEN t.draft_until>unixepoch() THEN t.draft END AS draft
     FROM telegram_fuel t JOIN users u ON t.user_id=u.id
     JOIN vehicles v ON v.id=t.vehicle_id AND v.tenant_id=u.tenant_id
+    LEFT JOIN telegram_vehicles g ON g.user_id=t.user_id AND g.vehicle_id=t.vehicle_id
     WHERE t.chat=? AND t.expires IS NULL`).bind(chat).first<TelegramLink>();
 }
 

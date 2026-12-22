@@ -3,6 +3,8 @@ import { expect, it } from "vitest";
 import {
   challengeTelegram,
   confirmTelegram,
+  createFuelRecord,
+  createServiceRecord,
   listFuelRecordsWithEconomy,
   listServiceRecords,
   setTelegramService,
@@ -41,7 +43,14 @@ async function setup() {
   async function status(id: string) {
     const res = await fuelScans.request("/vehicle/" + id, { headers }, env);
     return (await res.json() as {
-      pairing: { vehicleId: string; activeChoice: string; allowed: number; serviceEnabled: number };
+      pairing: {
+        vehicleId: string;
+        activeChoice: string;
+        choice: string;
+        statsEnabled: number;
+        allowed: number;
+        serviceEnabled: number;
+      };
     }).pairing;
   }
   const activeChoice = (await status(first)).activeChoice;
@@ -53,15 +62,22 @@ async function setup() {
     }, env);
     return res.status;
   }
-  async function send(text: string) {
+  async function stats(id: string, enabled: boolean, choice: string) {
+    return (await fuelScans.request("/vehicle/" + id + "/pair", {
+      method: "POST",
+      headers: { ...headers, "X-Odograph": "scan" },
+      body: JSON.stringify({ action: "stats", enabled, choice }),
+    }, env)).status;
+  }
+  async function send(text: string, language_code = "en") {
     const reply = await pairedMessage(db, chat, {
       text,
       chat: { type: "private", id: 124 },
-      from: { language_code: "en" },
+      from: { language_code },
     }, () => Promise.reject(Error("unexpected photo")));
     return reply!;
   }
-  return { owner, first, second, chat, send, status, grant, pair, add };
+  return { owner, first, second, chat, send, status, grant, pair, add, stats };
 }
 function buttons(reply: Reply) {
   const markup = reply.reply_markup;
@@ -128,4 +144,86 @@ it("paginates the permitted garage and distinguishes identical vehicle names and
   expect(new Set(first.filter((b) => b.startsWith("🚙"))).size).toBe(8);
   expect(first).toContain("/vehicles 2");
   expect(buttons(await send("/vehicles 2"))).toContain("/vehicles 1");
+});
+
+it("limits stats to explicitly enabled vehicles and invalidates old permissions", async () => {
+  const { first, second, send, status, grant, stats, pair } = await setup();
+  const { choice, statsEnabled } = await status(first);
+  expect(statsEnabled).toBe(0);
+  expect(buttons(await send("/start"))).toContain("📊 Stats");
+  expect((await send("/stats")).text).toContain("Allow expense access");
+  expect(await stats(first, true, "old")).toBe(409);
+  expect(await stats(first, true, choice)).toBe(204);
+  expect((await send("📊 Stats")).text).toContain("No fuel");
+  expect(await grant(second)).toBe(204);
+  expect(await stats(second, true, choice)).toBe(409);
+  await send(buttons(await send("/vehicles")).find((b) => b.includes("· mi"))!);
+  expect((await send("/stats")).text).toContain("Allow expense access");
+  const key = (await status(second)).choice;
+  expect(await stats(second, true, key)).toBe(204);
+  expect((await send("/stats")).text).toContain("No fuel");
+  expect(await stats(second, false, key)).toBe(204);
+  expect((await send("/stats")).text).toContain("Allow expense access");
+  await send("/unlink");
+  await pair();
+  expect(await stats(first, true, choice)).toBe(409);
+  expect((await send("/stats")).text).toContain("Allow expense access");
+});
+
+it("uses dashboard totals without duplicates, preserves drafts and hides raw records", async () => {
+  const { first, send, status, stats, owner, chat } = await setup();
+  await stats(first, true, (await status(first)).choice);
+  const fuel = (odometerReading: number) =>
+    createFuelRecord(db, owner, first, {
+      fuelDate: "2026-01-01",
+      volume: 8,
+      cost: 100,
+      odometerReading,
+      station: null,
+      notes: null,
+    });
+  await fuel(1000);
+  expect((await send("/stats")).text).toContain("Average economy · —");
+  await fuel(1100);
+  await fuel(1100);
+  await createServiceRecord(db, owner, first, {
+    serviceDate: "2026-01-02",
+    description: "private work",
+    cost: 50,
+    odometerReading: null,
+    notes: null,
+    performedBy: null,
+  });
+  await send("/fuel");
+  await send("Odometer");
+  const before = await telegramLink(db, chat);
+  const report = (await send("📊 Статистика", "ru")).text;
+  expect(report).toContain("8.00 л/100 км");
+  expect(report).toContain("Топливо · 200.00 KGS");
+  expect(report).toContain("Обслуживание · 50.00 KGS");
+  expect(report).toContain("Всего · 250.00 KGS");
+  expect(report).toContain("2.50 KGS/км");
+  expect(report).not.toContain("private work");
+  expect(await telegramLink(db, chat)).toEqual(before);
+});
+
+it("reports miles and US gallons for the selected vehicle", async () => {
+  const { owner, second, grant, stats, status, send } = await setup();
+  await grant(second);
+  await stats(second, true, (await status(second)).choice);
+  await send(buttons(await send("/vehicles")).find((b) => b.includes("· mi"))!);
+  for (const odometerReading of [200, 440]) {
+    await createFuelRecord(db, owner, second, {
+      fuelDate: "2026-02-01",
+      volume: 10,
+      cost: 60,
+      odometerReading,
+      station: null,
+      notes: null,
+    });
+  }
+  const report = (await send("/stats")).text;
+  expect(report).toContain("440 mi");
+  expect(report).toContain("24.00 mpg");
+  expect(report).toContain("0.50 KGS/mi");
 });

@@ -19,6 +19,7 @@ import {
   type ScanValues,
   setTelegramReminders,
   setTelegramService,
+  setTelegramStats,
   setTelegramVehicle,
   startFuelScan,
   startTelegramPair,
@@ -69,6 +70,12 @@ fuelScans.post("/vehicle/:id/pair", tenantContext, rateLimitBySession, async (c)
     typeof body.activeChoice === "string"
   ) {
     const ok = await setTelegramVehicle(db, ctx, vehicle, body.activeChoice, body.enabled);
+    return c.body(null, ok ? 204 : 409);
+  }
+  if (
+    body?.action === "stats" && typeof body.enabled === "boolean" && typeof body.choice === "string"
+  ) {
+    const ok = await setTelegramStats(db, ctx, vehicle, body.choice, body.enabled);
     return c.body(null, ok ? 204 : 409);
   }
   if (

@@ -45,6 +45,9 @@ into the web form once without linking. To log repairs and maintenance in chat, 
 service entries** in Fuel and send `/service`. For either kind of record, choose **Save with
 photos** to keep the pictures alongside the entry.
 
+For an all-time spending and fuel economy summary, choose **Allow expense access** in Fuel for the
+linked vehicle and send [`/stats`](docs/telegram-fuel.md#check-vehicle-statistics) in Telegram.
+
 To get maintenance alerts in Telegram, allow them for a linked vehicle in Fuel, select that vehicle
 with `/vehicles` and send `/reminders`. See
 [notification settings](docs/telegram-fuel.md#receive-maintenance-alerts).

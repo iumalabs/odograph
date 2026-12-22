@@ -15,6 +15,7 @@ import {
   telegramLink,
   telegramVehicles,
   unlinkTelegram,
+  vehicleSummary,
 } from "../../db/repository";
 
 type Field = keyof ScanValues | "date" | "description" | "notes" | "performedBy";
@@ -63,6 +64,7 @@ function words(ru: boolean) {
       cancel: "❌ Отмена",
       start: "⛽ Заправка",
       vehicles: "🚗 Автомобили",
+      stats: "📊 Статистика",
       choose: "Выберите машину. Чтобы добавить ещё одну, откройте её раздел «Топливо» в Odograph.",
       selected: "Выбрана машина",
       back: "Назад",
@@ -108,6 +110,7 @@ function words(ru: boolean) {
       cancel: "❌ Cancel",
       start: "⛽ Fill-up",
       vehicles: "🚗 Vehicles",
+      stats: "📊 Stats",
       choose: "Choose a vehicle. To add another, open Fuel for that vehicle in Odograph.",
       selected: "Selected vehicle",
       back: "Back",
@@ -253,7 +256,7 @@ function home(link: TelegramLink, w: Words, notice = "") {
   const actions = link.serviceEnabled ? [w.start, w.service] : [w.start];
   return keyboard([notice, link.name + " · " + link.unit, w.help].filter(Boolean).join("\n"), [
     actions,
-    [w.vehicles],
+    [w.vehicles, w.stats],
   ]);
 }
 
@@ -302,6 +305,55 @@ async function vehicleMenu(
   return keyboard(w.selected + " · " + link.name + " · " + link.unit + "\n" + w.choose, rows);
 }
 
+async function stats(
+  db: D1Database,
+  chat: string,
+  link: TelegramLink,
+  ru: boolean,
+): Promise<Reply> {
+  const denied = {
+    text: ru
+      ? "Разрешите доступ к расходам этой машины в разделе «Топливо» Odograph."
+      : "Allow expense access for this vehicle in Odograph under Fuel.",
+  };
+  if (!link.statsGrant) return denied;
+  const summary = await vehicleSummary(db, link, link.vehicleId);
+  // Unlink, switching and revocation can race the history reads.
+  const current = await telegramLink(db, chat);
+  if (
+    !current || current.userId !== link.userId || current.tenantId !== link.tenantId ||
+    current.vehicleId !== link.vehicleId || current.statsGrant !== link.statsGrant ||
+    current.unit !== link.unit
+  ) return denied;
+  const title = "📊 " + link.name + " · " + (ru ? "За всё время" : "All time");
+  if (!summary.count) {
+    return {
+      text: title + "\n" +
+        (ru ? "Пока нет записей о заправках и ТО." : "No fuel or service records yet."),
+    };
+  }
+  const { averageFuelEconomy, currentOdometer, costPerDistance } = summary.aggregates;
+  const money = (value: number) => value.toFixed(2) + " " + link.currency;
+  const unit = ru ? (link.unit === "km" ? "км" : "мили") : link.unit;
+  const economy = link.unit === "mi" ? "mpg" : ru ? "л/100 км" : "L/100 km";
+  return {
+    text: [
+      title,
+      (ru ? "Пробег" : "Odometer") + " · " +
+      (currentOdometer === null ? "—" : currentOdometer + " " + unit),
+      (ru ? "Средний расход" : "Average economy") + " · " +
+      (averageFuelEconomy === null ? "—" : averageFuelEconomy.toFixed(2) + " " + economy),
+      (ru ? "Топливо" : "Fuel") + " · " + money(summary.fuelCost),
+      (ru ? "Обслуживание" : "Service") + " · " + money(summary.maintenanceCost),
+      (ru ? "Всего" : "Total") + " · " + money(summary.totalCost),
+      (ru ? "Стоимость пути" : "Running cost") + " · " +
+      (costPerDistance === null
+        ? "—"
+        : money(costPerDistance) + "/" + (ru && link.unit === "km" ? "км" : link.unit)),
+    ].join("\n"),
+  };
+}
+
 export async function pairedMessage(
   db: D1Database,
   chat: string,
@@ -309,11 +361,13 @@ export async function pairedMessage(
   recognize: (file: string, unit: "km" | "mi", service: boolean) => Promise<ScanValues>,
   media?: TelegramMedia,
 ): Promise<Reply | null> {
-  const w = words(!m.from?.language_code || m.from.language_code.startsWith("ru"));
+  const ru = !m.from?.language_code || m.from.language_code.startsWith("ru");
+  const w = words(ru);
   const text = m.text?.trim() ?? "";
   const file = m.photo?.at(-1)?.file_id;
   const initial = await telegramLink(db, chat);
   if (!initial) return null;
+  if (text === "/stats" || text === w.stats) return stats(db, chat, initial, ru);
   if (text === w.vehicles || /^\/vehicles(?: \d{1,6})?$/.test(text) || text.startsWith("🚙 ")) {
     return vehicleMenu(db, chat, initial, text, w);
   }

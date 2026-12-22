@@ -7,6 +7,7 @@ type Pairing = {
   vehicleId: string;
   linked: number;
   serviceEnabled?: number;
+  statsEnabled?: number;
   allowed?: number;
   activeChoice?: string;
   choice?: string;
@@ -89,7 +90,9 @@ export function TelegramScan(
       setBusy(false);
     }
   }
-  async function pair(action: "pair" | "confirm" | "unlink" | "service" | "vehicle" | "reminders") {
+  async function pair(
+    action: "pair" | "confirm" | "unlink" | "service" | "vehicle" | "reminders" | "stats",
+  ) {
     setBusy(true);
     setInvalid(false);
     try {
@@ -105,6 +108,8 @@ export function TelegramScan(
             }
             : action === "confirm"
             ? { action, pin }
+            : action === "stats"
+            ? { action, choice: pairing?.choice, enabled: !pairing?.statsEnabled }
             : action === "reminders"
             ? { action, choice: pairing?.choice, enabled: pairing?.reminders === "off" }
             : action === "vehicle"
@@ -125,7 +130,7 @@ export function TelegramScan(
       if (!res.ok) throw Error();
       setPin("");
       setPairUrl(action === "pair" ? (await res.json() as { url: string }).url : "");
-      if (action !== "service" && action !== "vehicle" && action !== "reminders") {
+      if (action === "pair" || action === "confirm" || action === "unlink") {
         setPairing(action === "unlink" ? null : { vehicleId, linked: +(action === "confirm") });
       }
       refresh((v) => v + 1);
@@ -157,6 +162,7 @@ export function TelegramScan(
           </div>
           {canManage && pairing.reminders === "pending" && <div>{t("pairRemindersPending")}</div>}
           {canManage && pairing.reminders === "active" && <div>{t("pairRemindersActive")}</div>}
+          {canManage && !!pairing.statsEnabled && <div>{t("pairStatsActive")}</div>}
           {invalid && <div role="alert">{t("pairInvalid")}</div>}
         </div>
         {other && !!pairing.linked && (
@@ -175,6 +181,15 @@ export function TelegramScan(
             onClick={() => pair("service")}
           >
             {t(pairing.serviceEnabled ? "pairServiceOff" : "pairServiceOn")}
+          </button>
+        )}
+        {canManage && pairing.choice && pairing.statsEnabled !== undefined && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => pair("stats")}
+          >
+            {t(pairing.statsEnabled ? "pairStatsOff" : "pairStatsOn")}
           </button>
         )}
         {canManage && pairing.choice && pairing.reminders && (
