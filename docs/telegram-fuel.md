@@ -46,6 +46,12 @@ logging available. The same photo limits and draft expiry apply to both operatio
 
 ## Receive maintenance alerts
 
+Use **Engine oil** and **Transmission oil** in Reminders to save two separate schedules. For each,
+enter the odometer at the last change and the distance interval from the service manual, the last
+change date and the interval in days, or both. Log current mileage via Fuel or Service. The first
+trigger to come due determines the status. After a change, use **Mark done** on that rule only, with
+the latest odometer already recorded. One Telegram subscription covers both.
+
 1. Create a maintenance rule in Reminders. In **Fuel** for a vehicle shared with Telegram, choose
    **Allow maintenance alerts**. Existing links start with alerts off.
 2. Select that vehicle with `/vehicles` in the linked private chat and send `/reminders`. Confirm

@@ -121,6 +121,20 @@ export function ReminderRulePanel(props: ReminderRulePanelProps) {
     onDeleteRule,
   } = props;
 
+  const oilChoices = [
+    { title: t("engineOil"), name: t("engineOilChange") },
+    { title: t("transmissionOil"), name: t("transmissionOilChange") },
+  ];
+  const oil = oilChoices.some((choice) => choice.name === label);
+  const hasTime = intervalDays !== "" || lastDoneDate !== "";
+  const hasDistance = intervalDistance !== "" || lastDoneOdometer !== "";
+  const validOil = (hasTime || hasDistance) &&
+    (!hasTime ||
+      (Number.isInteger(Number(intervalDays)) && Number(intervalDays) > 0 &&
+        lastDoneDate !== "")) &&
+    (!hasDistance ||
+      (Number(intervalDistance) > 0 && lastDoneOdometer !== "" && Number(lastDoneOdometer) >= 0));
+
   return (
     <div
       className="reminders-panel-grid"
@@ -172,6 +186,12 @@ export function ReminderRulePanel(props: ReminderRulePanelProps) {
             >
               {rules.map((rule) => {
                 const statusStyle = STATUS_STYLE[rule.status];
+                const targets = [
+                  rule.dueDate,
+                  rule.dueOdometer != null &&
+                  Math.round(convertDistance(rule.dueOdometer, vehicleOdometerUnit, distanceUnit)) +
+                    " " + distanceUnit,
+                ].filter(Boolean);
                 return (
                   <div
                     key={rule.id}
@@ -183,8 +203,15 @@ export function ReminderRulePanel(props: ReminderRulePanelProps) {
                       borderBottom: "1px solid var(--line)",
                     }}
                   >
-                    <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
-                      <div style={{ flex: 1, minWidth: 0 }}>
+                    <div
+                      style={{
+                        display: "flex",
+                        gap: 12,
+                        alignItems: "flex-start",
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <div style={{ flex: "1 1 145px", minWidth: 0, overflowWrap: "anywhere" }}>
                         <div style={{ font: "500 13px var(--font-ui)" }}>{rule.label}</div>
                         <div
                           style={{
@@ -239,6 +266,16 @@ export function ReminderRulePanel(props: ReminderRulePanelProps) {
                       )}
                     </div>
 
+                    {targets.length > 0 && (
+                      <div style={{ font: "500 12px var(--font-mono)" }}>
+                        {t("reminderDueTarget")} · {targets.join(" / ")}
+                      </div>
+                    )}
+                    {rule.byMileage === "not_enough_data" && rule.lastDoneOdometer != null && (
+                      <div style={{ font: "400 12px var(--font-ui)", color: "var(--dim)" }}>
+                        {t("reminderMileageHint")}
+                      </div>
+                    )}
                     <div
                       style={{ display: "flex", gap: 7, flexWrap: "wrap", alignItems: "center" }}
                     >
@@ -291,7 +328,45 @@ export function ReminderRulePanel(props: ReminderRulePanelProps) {
             alignItems: "flex-end",
           }}
         >
-          <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", width: "100%" }}>
+            {oilChoices.map(({ title, name }) => (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={label === name}
+                onClick={() => onLabelChange(label === name ? "" : name)}
+                style={{
+                  flex: "1 1 130px",
+                  minHeight: 44,
+                  padding: 8,
+                  borderRadius: "var(--radius-md)",
+                  font: "600 12px var(--font-ui)",
+                  cursor: "pointer",
+                  border: "1px solid var(--acc)",
+                  background: label === name ? "var(--acc)" : "transparent",
+                  color: label === name ? "var(--on-acc)" : "var(--acc)",
+                }}
+              >
+                {title}
+              </button>
+            ))}
+          </div>
+          {oil && (
+            <div
+              style={{ width: "100%", font: "400 12px/1.5 var(--font-ui)", color: "var(--dim)" }}
+            >
+              {t("oilIntervalHint")}
+            </div>
+          )}
+          <label
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              minWidth: 0,
+              gap: 6,
+              flex: "1 1 100%",
+            }}
+          >
             <span style={mono9}>{t("reminderLabelLabel")}</span>
             <input
               type="text"
@@ -300,16 +375,49 @@ export function ReminderRulePanel(props: ReminderRulePanelProps) {
               style={numberInputStyle}
             />
           </label>
-          <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <span style={mono9}>{t("reminderIntervalDaysLabel")}</span>
+          <label
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              minWidth: 0,
+              gap: 6,
+              flex: "1 1 155px",
+            }}
+          >
+            <span style={mono9}>{t("reminderLastDoneOdometerLabel")} · {vehicleOdometerUnit}</span>
             <input
               type="number"
-              value={intervalDays}
-              onChange={(event) => onIntervalDaysChange(event.target.value)}
+              value={lastDoneOdometer}
+              onChange={(event) => onLastDoneOdometerChange(event.target.value)}
               style={numberInputStyle}
             />
           </label>
-          <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <label
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              minWidth: 0,
+              gap: 6,
+              flex: "1 1 155px",
+            }}
+          >
+            <span style={mono9}>{t("reminderIntervalDistanceLabel")} · {vehicleOdometerUnit}</span>
+            <input
+              type="number"
+              value={intervalDistance}
+              onChange={(event) => onIntervalDistanceChange(event.target.value)}
+              style={numberInputStyle}
+            />
+          </label>
+          <label
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              minWidth: 0,
+              gap: 6,
+              flex: "1 1 155px",
+            }}
+          >
             <span style={mono9}>{t("reminderLastDoneDateLabel")}</span>
             <input
               type="date"
@@ -318,28 +426,29 @@ export function ReminderRulePanel(props: ReminderRulePanelProps) {
               style={numberInputStyle}
             />
           </label>
-          <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <span style={mono9}>{t("reminderIntervalDistanceLabel")}</span>
+          <label
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              minWidth: 0,
+              gap: 6,
+              flex: "1 1 155px",
+            }}
+          >
+            <span style={mono9}>{t("reminderIntervalDaysLabel")}</span>
             <input
               type="number"
-              value={intervalDistance}
-              onChange={(event) => onIntervalDistanceChange(event.target.value)}
-              style={numberInputStyle}
-            />
-          </label>
-          <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <span style={mono9}>{t("reminderLastDoneOdometerLabel")}</span>
-            <input
-              type="number"
-              value={lastDoneOdometer}
-              onChange={(event) => onLastDoneOdometerChange(event.target.value)}
+              value={intervalDays}
+              onChange={(event) => onIntervalDaysChange(event.target.value)}
               style={numberInputStyle}
             />
           </label>
           <button
             type="button"
+            disabled={oil && !validOil}
             onClick={onAddRule}
             style={{
+              opacity: oil && !validOil ? 0.5 : 1,
               background: "var(--acc)",
               color: "var(--on-acc)",
               border: "1px solid var(--acc)",
