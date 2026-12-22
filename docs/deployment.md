@@ -179,3 +179,14 @@ Migrations only ever apply through the two deploy workflows — never run
 
 See each workflow file for the exact steps; this document describes intent and stays in sync with
 them manually — if you change a workflow's trigger or target, update this table in the same PR.
+
+### If checks stall
+
+CI, preview and production run `deno task check` through `scripts/ci-check.sh` on Linux. At 4
+minutes 30 seconds the log shows the check process group and available cgroup counters. Compare the
+last reported file with the Vitest summary and look for pool errors such as `onUnhandledError`. A
+list of passing files alone does not confirm that the worker pool closed.
+
+At five minutes GNU timeout sends TERM, with KILL after another 15 seconds if needed. Actions also
+limits the step to six minutes. Failures stop the job before build and migrations. Run
+`bash scripts/test-ci-check.sh` to exercise the success, failure and stall paths with a stub.

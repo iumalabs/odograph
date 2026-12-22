@@ -1,5 +1,6 @@
-import { env, SELF } from "cloudflare:test";
+import { createExecutionContext, env, SELF, waitOnExecutionContext } from "cloudflare:test";
 import { describe, expect, it, vi } from "vitest";
+import app from "../../src/server/index";
 import { buildFixtureJpeg } from "./fixtures/jpeg";
 import { attachmentKey } from "../../src/server/attachments/storage";
 import { findMagicLinkTokenByEmail } from "../../src/server/db/repository";
@@ -308,15 +309,28 @@ describe("account erasure — core erasure (User Story 1)", () => {
     const serviceRecordId = await createServiceRecordId(cookie, vehicleId);
     await uploadServiceAttachment(cookie, serviceRecordId);
 
-    const deleteSpy = vi.spyOn(env.ATTACHMENTS, "delete").mockRejectedValueOnce(
-      new Error("simulated R2 failure"),
+    // Keep the rejected promise and the handler in the same workerd context (#314).
+    // A spy installed on the shared bucket can otherwise cross the SELF.fetch boundary.
+    const failDelete = vi.fn(() => Promise.reject(new Error("simulated R2 failure")));
+    const bucket = new Proxy(env.ATTACHMENTS, {
+      get(target, key) {
+        return key === "delete" ? failDelete : Reflect.get(target, key);
+      },
+    });
+    const ctx = createExecutionContext();
+    const res = await app.fetch(
+      new Request("https://example.com/api/v1/account", {
+        method: "DELETE",
+        headers: { Cookie: cookie, "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: REQUIRED_CONFIRMATION }),
+      }),
+      { ...env, ATTACHMENTS: bucket },
+      ctx,
     );
-    try {
-      const res = await deleteAccount(cookie, REQUIRED_CONFIRMATION);
-      expect(res.status).toBeGreaterThanOrEqual(500);
-    } finally {
-      deleteSpy.mockRestore();
-    }
+    await waitOnExecutionContext(ctx);
+    expect(failDelete).toHaveBeenCalledOnce();
+    expect(res.status).toBe(500);
+    expect(await res.text()).toBe("Internal Server Error");
 
     expect(await tenantExists(tenantId)).toBe(true);
     expect(await countRows("vehicles", tenantId)).toBe(1);
