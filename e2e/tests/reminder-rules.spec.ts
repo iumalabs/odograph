@@ -4,6 +4,7 @@ import {
   addReminderRule,
   addVehicle,
   goToView,
+  reminderForm,
   reminderRuleRow,
   selectVehicle,
   serviceRecordRow,
@@ -23,6 +24,33 @@ test.describe("reminder rules — status computation (spec 011)", () => {
     await addVehicle(authedPage, { name: "Reminder Test Car", odometerUnit: "km" });
     await selectVehicle(authedPage, "Reminder Test Car");
     await goToView(authedPage, "reminders");
+  });
+
+  test("engine and transmission oil have independent due targets", async ({ authedPage: page }) => {
+    await goToView(page, "fuel");
+    await addFuelRecord(page, { date: isoDaysAgo(1), odometer: "10000", volume: "10", cost: "15" });
+    await goToView(page, "reminders");
+    await page.setViewportSize({ width: 390, height: 844 });
+    const form = reminderForm(page);
+    const save = form.getByRole("button", { name: t("addReminderRule") });
+    await form.getByRole("button", { name: t("engineOil") }).click();
+    await expect(form.getByLabel(t("reminderLabelLabel"))).toHaveValue(t("engineOilChange"));
+    await form.getByLabel(t("reminderIntervalDistanceLabel")).fill("10000");
+    await expect(save).toBeDisabled();
+    await form.getByLabel(t("reminderLastDoneOdometerLabel")).fill("0");
+    await save.click();
+    const engine = reminderRuleRow(page, t("engineOilChange"));
+    await expect(engine.getByText(t("reminderStatusOverdue"))).toBeVisible();
+    await form.getByRole("button", { name: t("transmissionOil") }).click();
+    await form.getByLabel(t("reminderIntervalDaysLabel")).fill("365");
+    await form.getByLabel(t("reminderLastDoneDateLabel")).fill(isoDaysAgo(370));
+    await save.click();
+    const gearbox = reminderRuleRow(page, t("transmissionOilChange"));
+    await expect(gearbox).toContainText(isoDaysAgo(5));
+    await engine.getByRole("button", { name: t("markReminderDone") }).click();
+    await expect(engine).toContainText("20000 km");
+    await expect(gearbox).toContainText(isoDaysAgo(5));
+    await expect(gearbox.getByText(t("reminderStatusOverdue"))).toBeVisible();
   });
 
   test("a freshly-done date-based reminder is on track", async ({ authedPage }) => {

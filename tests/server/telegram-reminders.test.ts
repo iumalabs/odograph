@@ -215,3 +215,24 @@ it("requires reconfirmation after token rotation and removes a blocked destinati
   expect((await s.status()).reminders).toBe("off");
   expect(s.calls).toHaveLength(1);
 });
+
+it("delivers separate oil changes once per rule for the same vehicle", async () => {
+  const s = await setup();
+  await s.toggle();
+  await s.command("/reminders");
+  const labels = ["Замена масла в двигателе", "Замена масла в коробке передач"];
+  for (const [index, label] of labels.entries()) {
+    await createReminderRule(db, s.owner, s.id, {
+      label,
+      intervalDays: 100,
+      lastDoneDate: date(index ? 101 : 95),
+      intervalDistance: null,
+      lastDoneOdometer: null,
+    });
+  }
+  await s.sweep();
+  await s.sweep();
+  expect(s.calls).toHaveLength(2);
+  expect(s.calls.find((c) => c.text.includes(labels[0]!))?.text).toContain("Скоро ТО");
+  expect(s.calls.find((c) => c.text.includes(labels[1]!))?.text).toContain("просрочено");
+});
