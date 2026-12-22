@@ -7,16 +7,23 @@ import {
   abandonedTelegramUploads,
   challengeTelegram,
   confirmTelegram,
+  confirmTelegramReminder,
+  createReminderRule,
+  findReminderRuleById,
   listAttachmentsForServiceRecord,
   listFuelRecordsWithEconomy,
   listServiceRecords,
   saveTelegramRecord,
   setTelegramDraft,
+  setTelegramReminders,
   setTelegramService,
   stageTelegramUpload,
   startTelegramPair,
   telegramLink,
+  telegramReminderDestination,
+  telegramStatus,
   type TenantContext,
+  updateReminderRule,
 } from "../../src/server/db/repository";
 
 const db = env.DB;
@@ -236,4 +243,116 @@ it("counts only distinct accepted photos on the review keyboard", async () => {
   const limited = await send("photo2");
   expect(limited.text).toContain("Лимит");
   expect(saveButton(limited, "📎")).toContain("(1)");
+});
+
+async function maintenance() {
+  const s = await setup();
+  const { owner, id, chat } = s;
+  const rule = await createReminderRule(db, owner, id, {
+    label: "Engine oil",
+    intervalDays: 30,
+    lastDoneDate: "2020-01-01",
+    intervalDistance: 10000,
+    lastDoneOdometer: 45000,
+  });
+  const other = await createReminderRule(db, owner, id, {
+    label: "Gearbox",
+    intervalDays: 100,
+    lastDoneDate: "2021-01-01",
+    intervalDistance: null,
+    lastDoneOdometer: null,
+  });
+  await createReminderRule(db, owner, id, {
+    label: "Future",
+    intervalDays: 100,
+    lastDoneDate: new Date().toISOString().slice(0, 10),
+    intervalDistance: null,
+    lastDoneOdometer: null,
+  });
+  const choice = (await telegramStatus(db, owner, id))!.choice as string;
+  expect((await s.send("/due")).text).not.toContain("Engine oil");
+  await setTelegramReminders(db, owner, id, choice, true);
+  expect((await s.send("/due")).text).not.toContain("Engine oil");
+  const target = (await telegramReminderDestination(db, chat))!;
+  await confirmTelegramReminder(db, chat, target.id, "test", "ru");
+  const readOnly = await s.send("/due");
+  expect(readOnly.text).toContain("Gearbox");
+  expect(JSON.stringify(readOnly)).not.toContain("🛠");
+  expect(readOnly.text).not.toContain("Future");
+  await s.toggle(true);
+  const menu = await s.send("/due");
+  const button = saveButton(menu, "🛠 Выполнено · Engine oil");
+  return {
+    ...s,
+    button,
+    rule,
+    other,
+    choice,
+    read: (key: string) => findReminderRuleById(db, owner, key),
+  };
+}
+
+it("reviews a receipt and atomically advances one rule with the confirmed date and mileage", async () => {
+  const s = await maintenance();
+  const draft = await s.send(s.button);
+  expect(draft.text).toContain("Укажите пробег");
+  expect(JSON.stringify(draft)).not.toContain("✅ Сохранить");
+  await s.send("Дата");
+  await s.send("2026-01-01");
+  const button = saveButton(await s.send("photo1"), "📎");
+  expect(await s.records()).toHaveLength(0);
+  const reply = await s.send(button);
+  expect(reply.text).toContain("2026-01-31");
+  expect(reply.text).toContain("66007 km");
+  await s.send(button);
+  const records = await s.records();
+  expect(records).toHaveLength(1);
+  expect(records[0]).toMatchObject({
+    description: "Engine oil",
+    odometerReading: 56007,
+    cost: 9800,
+    serviceDate: "2026-01-01",
+  });
+  expect(await listAttachmentsForServiceRecord(db, s.owner, records[0]!.id)).toHaveLength(1);
+  expect(await s.read(s.rule.id)).toMatchObject({
+    lastDoneDate: "2026-01-01",
+    lastDoneOdometer: 56007,
+    dueOdometer: 66007,
+  });
+  expect((await s.read(s.other.id))?.lastDoneDate).toBe("2021-01-01");
+  await s.send(s.button);
+  expect((await telegramLink(db, s.chat))?.draft).toBeNull();
+});
+
+it("keeps other drafts, rejects changed rules and blocks reviewed saves after revocation", async () => {
+  const s = await maintenance();
+  await s.send("/fuel");
+  const before = await telegramLink(db, s.chat);
+  await s.send(s.button);
+  expect(await telegramLink(db, s.chat)).toEqual(before);
+  await s.send("/cancel");
+  await s.send(s.button);
+  await s.send("Пробег");
+  const stale = saveButton(await s.send("55000"));
+  await updateReminderRule(db, s.owner, s.rule.id, { intervalDistance: 9000 });
+  await s.send(stale);
+  await s.send("/cancel");
+  await s.send(saveButton(await s.send("/due"), "🛠 Выполнено · Engine"));
+  const save = saveButton(await s.send("photo2"), "📎");
+  await setTelegramReminders(db, s.owner, s.id, s.choice, false);
+  await s.send(save);
+  expect(await s.records()).toHaveLength(0);
+  expect((await s.read(s.rule.id))?.lastDoneOdometer).toBe(45000);
+});
+
+it("saves a manual date-only completion once under concurrent taps", async () => {
+  const s = await maintenance();
+  const done = saveButton(await s.send("/due", "en"), "🛠 Done · Gearbox");
+  await s.send(done, "en");
+  await s.send("Total", "en");
+  const save = saveButton(await s.send("50", "en"));
+  await Promise.all([s.send(save, "en"), s.send(save, "en")]);
+  expect(await s.records()).toHaveLength(1);
+  expect((await s.records())[0]).toMatchObject({ cost: 50, description: "Gearbox" });
+  expect((await s.read(s.other.id))?.status).toBe("on_track");
 });

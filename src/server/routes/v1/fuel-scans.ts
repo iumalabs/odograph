@@ -189,8 +189,8 @@ async function processMessage(env: Bindings, m: BotMessage): Promise<Reply | str
     if (!ok) return ru ? "Выбор изменился. Повторите команду." : "Selection changed. Try again.";
     const response = enable
       ? (ru
-        ? "Напоминания о ТО включены. Отключить — /reminders_off."
-        : "Maintenance reminders enabled. Use /reminders_off to stop.")
+        ? "Напоминания о ТО включены. Ближайшие работы — /due. Отключить — /reminders_off."
+        : "Maintenance reminders enabled. See /due for upcoming work. Use /reminders_off to stop.")
       : (ru ? "Напоминания о ТО отключены." : "Maintenance reminders disabled.");
     return destination.name + " · " + response;
   }
