@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.22.0](https://github.com/iumalabs/odograph/compare/v1.21.0...v1.22.0) (2026-12-22)
+
+
+### Features
+
+* **reminders:** schedule engine and transmission oil changes separately ([#323](https://github.com/iumalabs/odograph/issues/323)) ([5c467ca](https://github.com/iumalabs/odograph/commit/5c467ca323b10867c2a141d9023958ac60ce1117))
+* **telegram:** complete maintenance from alerts and /due ([#328](https://github.com/iumalabs/odograph/issues/328)) ([14aece8](https://github.com/iumalabs/odograph/commit/14aece8cc63635ddf388874e43b7f80e34473a38))
+* **telegram:** opt in to maintenance reminders per vehicle ([#320](https://github.com/iumalabs/odograph/issues/320)) ([1136d1d](https://github.com/iumalabs/odograph/commit/1136d1d418bc84b1d279cdbcf50201e55998a263))
+* **telegram:** show expenses and fuel economy with /stats ([#325](https://github.com/iumalabs/odograph/issues/325)) ([b1c2bb6](https://github.com/iumalabs/odograph/commit/b1c2bb63e5c9d62a1fba76a780cacb96b9a17464))
+
 ## [1.21.0](https://github.com/iumalabs/odograph/compare/v1.20.1...v1.21.0) (2026-12-21)
 
 
