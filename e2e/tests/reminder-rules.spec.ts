@@ -184,8 +184,7 @@ test.describe("reminder rules — status computation (spec 011)", () => {
     // record never reaches `serviceRecords` client state via the offline queue's sync event —
     // only a refetch triggered by re-selecting the vehicle (or, here, a reload) picks it up.
     await authedPage.reload();
-    await authedPage.getByText(t("vehiclesHeading")).waitFor();
-    await selectVehicle(authedPage, "Reminder Test Car");
+    await expect(reminderRuleRow(authedPage, "Spark plugs")).toBeVisible();
     await goToView(authedPage, "service");
 
     const record = serviceRecordRow(authedPage, "Spark plugs");
