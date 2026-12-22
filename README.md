@@ -45,6 +45,10 @@ into the web form once without linking. To log repairs and maintenance in chat, 
 service entries** in Fuel and send `/service`. For either kind of record, choose **Save with
 photos** to keep the pictures alongside the entry.
 
+To get maintenance alerts in Telegram, allow them for a linked vehicle in Fuel, select that vehicle
+with `/vehicles` and send `/reminders`. See
+[notification settings](docs/telegram-fuel.md#receive-maintenance-alerts).
+
 <p align="center">
   <img src="docs/screenshots/mobile.png" width="40%" alt="Mobile dashboard in light mode with running costs and reminders">
   &nbsp;&nbsp;

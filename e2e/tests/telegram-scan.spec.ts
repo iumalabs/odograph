@@ -109,3 +109,43 @@ test("share and revoke an additional vehicle without disconnecting the active ch
   await expect(page.getByText(t("pairOffer"))).toBeVisible();
   await expect(page.getByRole("button", { name: t("pairServiceOn") })).toHaveCount(0);
 });
+
+test("request maintenance alerts, confirm in chat and turn them off from Fuel", async ({ authedPage: page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await addVehicle(page, { name: "Outback" });
+  let reminders = "off";
+  await page.route("**/api/v1/fuel-scans/vehicle/**", (route) => {
+    const req = route.request();
+    if (req.method() === "GET") {
+      return route.fulfill({
+        json: {
+          enabled: true,
+          draft: null,
+          pairing: {
+            vehicleId: req.url().split("/").at(-1),
+            linked: 1,
+            allowed: 1,
+            choice: "abcde",
+            reminders,
+          },
+        },
+      });
+    }
+    const data = req.postDataJSON();
+    expect(data.action).toBe("reminders");
+    expect(data.choice).toBe("abcde");
+    reminders = data.enabled ? "pending" : "off";
+    return route.fulfill({ status: 204 });
+  });
+  await page.getByRole("button", { name: t("quickFuel"), exact: true }).click();
+  await page.getByRole("button", { name: t("pairRemindersOn") }).click();
+  await expect(page.getByText(t("pairRemindersPending"))).toBeVisible();
+  await page.getByRole("button", { name: t("pairRemindersCancel") }).click();
+  await page.getByRole("button", { name: t("pairRemindersOn") }).click();
+  await expect(page.getByText(t("pairRemindersPending"))).toBeVisible();
+  reminders = "active";
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(page.getByText(t("pairRemindersActive"))).toBeVisible();
+  await page.getByRole("button", { name: t("pairRemindersOff") }).click();
+  await expect(page.getByRole("button", { name: t("pairRemindersOn") })).toBeVisible();
+});
