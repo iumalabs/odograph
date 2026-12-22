@@ -10,6 +10,7 @@ type Pairing = {
   allowed?: number;
   activeChoice?: string;
   choice?: string;
+  reminders?: "off" | "pending" | "active";
 };
 type Reading = { odometer: number | null; volume: number | null; cost: number | null };
 export function TelegramScan(
@@ -49,7 +50,10 @@ export function TelegramScan(
         if (!status.pairing || status.pairing.linked) setPairUrl("");
         setDraft(status.draft);
         setError(false);
-        if ((!status.draft && !status.pairing) || status.pairing?.linked) {
+        if (
+          (!status.draft && !status.pairing) ||
+          (status.pairing?.linked && status.pairing.reminders !== "pending")
+        ) {
           setUrl("");
           return;
         }
@@ -85,7 +89,7 @@ export function TelegramScan(
       setBusy(false);
     }
   }
-  async function pair(action: "pair" | "confirm" | "unlink" | "service" | "vehicle") {
+  async function pair(action: "pair" | "confirm" | "unlink" | "service" | "vehicle" | "reminders") {
     setBusy(true);
     setInvalid(false);
     try {
@@ -101,6 +105,8 @@ export function TelegramScan(
             }
             : action === "confirm"
             ? { action, pin }
+            : action === "reminders"
+            ? { action, choice: pairing?.choice, enabled: pairing?.reminders === "off" }
             : action === "vehicle"
             ? { action, enabled: !pairing?.allowed, activeChoice: pairing?.activeChoice }
             : action === "service"
@@ -119,7 +125,7 @@ export function TelegramScan(
       if (!res.ok) throw Error();
       setPin("");
       setPairUrl(action === "pair" ? (await res.json() as { url: string }).url : "");
-      if (action !== "service" && action !== "vehicle") {
+      if (action !== "service" && action !== "vehicle" && action !== "reminders") {
         setPairing(action === "unlink" ? null : { vehicleId, linked: +(action === "confirm") });
       }
       refresh((v) => v + 1);
@@ -149,6 +155,8 @@ export function TelegramScan(
               ? t(pairing.serviceEnabled ? "pairServiceActive" : "pairActive")
               : t("pairPending")}
           </div>
+          {canManage && pairing.reminders === "pending" && <div>{t("pairRemindersPending")}</div>}
+          {canManage && pairing.reminders === "active" && <div>{t("pairRemindersActive")}</div>}
           {invalid && <div role="alert">{t("pairInvalid")}</div>}
         </div>
         {other && !!pairing.linked && (
@@ -167,6 +175,21 @@ export function TelegramScan(
             onClick={() => pair("service")}
           >
             {t(pairing.serviceEnabled ? "pairServiceOff" : "pairServiceOn")}
+          </button>
+        )}
+        {canManage && pairing.choice && pairing.reminders && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => pair("reminders")}
+          >
+            {t(
+              pairing.reminders === "off"
+                ? "pairRemindersOn"
+                : pairing.reminders === "pending"
+                ? "pairRemindersCancel"
+                : "pairRemindersOff",
+            )}
           </button>
         )}
         {!other && !pairing.linked && (

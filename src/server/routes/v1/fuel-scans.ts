@@ -1,3 +1,4 @@
+import { sealChat } from "../../telegram/reminders";
 import { telegramJpeg } from "../../attachments/telegram";
 import { type BotMessage, pairedMessage, type Reply } from "./telegram-fuel";
 import { Hono } from "hono";
@@ -10,15 +11,18 @@ import {
   challengeTelegram,
   claimFuelScan,
   confirmTelegram,
+  confirmTelegramReminder,
   endFuelScan,
   mergeFuelPhoto,
   readFuelScan,
   reserveFuelPhoto,
   type ScanValues,
+  setTelegramReminders,
   setTelegramService,
   setTelegramVehicle,
   startFuelScan,
   startTelegramPair,
+  telegramReminderDestination,
   telegramStatus,
   unlinkTelegram,
 } from "../../db/repository";
@@ -65,6 +69,14 @@ fuelScans.post("/vehicle/:id/pair", tenantContext, rateLimitBySession, async (c)
     typeof body.activeChoice === "string"
   ) {
     const ok = await setTelegramVehicle(db, ctx, vehicle, body.activeChoice, body.enabled);
+    return c.body(null, ok ? 204 : 409);
+  }
+  if (
+    body?.action === "reminders" && typeof body.enabled === "boolean" &&
+    typeof body.choice === "string"
+  ) {
+    if (body.enabled && !c.env.TELEGRAM_BOT_TOKEN) return c.body(null, 503);
+    const ok = await setTelegramReminders(db, ctx, vehicle, body.choice, body.enabled);
     return c.body(null, ok ? 204 : 409);
   }
   if (body?.action === "service" && typeof body.enabled === "boolean") {
@@ -146,6 +158,35 @@ async function recognize(env: Bindings, fileId: string, unit: "km" | "mi", servi
 
 async function processMessage(env: Bindings, m: BotMessage): Promise<Reply | string> {
   const chat = await sha256Hex(String(m.chat.id));
+  const command = m.text?.trim();
+  if (command === "/reminders" || command === "/reminders_off") {
+    const ru = !m.from?.language_code || m.from.language_code.startsWith("ru");
+    const destination = await telegramReminderDestination(env.DB, chat);
+    const enable = command === "/reminders";
+    if (!destination) {
+      if (!enable) return ru ? "Напоминания уже отключены." : "Reminders are already off.";
+      return ru
+        ? "Выберите машину через /vehicles и разрешите напоминания в разделе «Топливо» Odograph."
+        : "Select a vehicle with /vehicles and allow reminders in Odograph under Fuel.";
+    }
+    const address = enable
+      ? await sealChat(env.TELEGRAM_BOT_TOKEN!, destination.id, m.chat.id)
+      : null;
+    const ok = await confirmTelegramReminder(
+      env.DB,
+      chat,
+      destination.id,
+      address,
+      ru ? "ru" : "en",
+    );
+    if (!ok) return ru ? "Выбор изменился. Повторите команду." : "Selection changed. Try again.";
+    const response = enable
+      ? (ru
+        ? "Напоминания о ТО включены. Отключить — /reminders_off."
+        : "Maintenance reminders enabled. Use /reminders_off to stop.")
+      : (ru ? "Напоминания о ТО отключены." : "Maintenance reminders disabled.");
+    return destination.name + " · " + response;
+  }
   const pair = m.text?.match(/^\/start link_([a-f0-9-]{36})$/);
   if (pair) {
     const pin = await challengeTelegram(env.DB, pair[1]!, chat);

@@ -1,3 +1,4 @@
+import { sendMaintenanceAlert, type TelegramTarget } from "../telegram/reminders";
 // The only module in this codebase allowed to import/query the D1 binding
 // (constitution Principle I). Every other module resolves tenant scope
 // through a TenantContext produced by the session middleware, never a bare
@@ -3532,12 +3533,15 @@ export async function deletePushSubscriptionById(db: D1Database, id: string): Pr
  * either channel) or an outright failure, so both retry naturally on the next sweep.
  */
 export async function evaluateAllReminders(
-  env: Env & VapidSecrets,
+  env: Env & VapidSecrets & { TELEGRAM_BOT_TOKEN?: string },
 ): Promise<{ evaluated: number; failed: number; notified: number }> {
   const db = env.DB;
   const { results } = await db
-    .prepare(`SELECT ${REMINDER_RULE_COLUMNS} FROM reminder_rules`)
-    .all<ReminderRule>();
+    .prepare(`SELECT ${REMINDER_RULE_COLUMNS},
+      EXISTS(SELECT 1 FROM telegram_reminders r WHERE r.vehicle_id=reminder_rules.vehicle_id
+        AND r.address IS NOT NULL) AS hasTelegram
+      FROM reminder_rules`)
+    .all<ReminderRule & { hasTelegram: number }>();
 
   // VAPID secrets may not be configured yet (e.g. before the one-time setup in
   // specs/022-web-push-reminders/quickstart.md runs, or in a test environment) — push is simply
@@ -3562,7 +3566,8 @@ export async function evaluateAllReminders(
   for (const rule of results) {
     try {
       const currentOdometer = await currentOdometerQuery(db, rule.tenantId, rule.vehicleId);
-      const { status } = computeReminderStatus(rule, currentOdometer, now);
+      const reminder = computeReminderStatus(rule, currentOdometer, now);
+      const { status } = reminder;
       await db
         .prepare(
           "UPDATE reminder_rules SET cached_status = ?, last_evaluated_at = ? WHERE id = ?",
@@ -3579,6 +3584,22 @@ export async function evaluateAllReminders(
             .run();
         }
       } else if (status === "coming_up" || status === "overdue") {
+        // Telegram has its own delivery ledger, independent of the email/push gate.
+        if (rule.hasTelegram && env.TELEGRAM_BOT_TOKEN) {
+          try {
+            const counts = await notifyTelegram(
+              db,
+              env.TELEGRAM_BOT_TOKEN,
+              rule,
+              reminder,
+              REMINDER_URGENCY[status],
+            );
+            failed += counts.failed;
+            notified += counts.sent;
+          } catch {
+            failed++;
+          }
+        }
         const notifiedSeverity = REMINDER_URGENCY[rule.lastNotifiedSeverity ?? "on_track"];
         if (REMINDER_URGENCY[status] > notifiedSeverity) {
           const vehicle = await db
@@ -3935,10 +3956,12 @@ export function telegramStatus(db: D1Database, ctx: TenantContext, vehicleId: st
   return db.prepare(
     `SELECT t.vehicle_id AS vehicleId,t.expires IS NULL AS linked,
     active.choice AS activeChoice, g.choice AS choice, g.vehicle_id IS NOT NULL AS allowed,
+    CASE WHEN r.id IS NULL THEN 'off' WHEN r.address IS NULL THEN 'pending' ELSE 'active' END AS reminders,
     coalesce(g.service_enabled,0) AS serviceEnabled
     FROM telegram_fuel t
     LEFT JOIN telegram_vehicles active ON active.user_id=t.user_id AND active.vehicle_id=t.vehicle_id
     LEFT JOIN telegram_vehicles g ON g.user_id=t.user_id AND g.vehicle_id=?
+    LEFT JOIN telegram_reminders r ON r.user_id=g.user_id AND r.vehicle_id=g.vehicle_id
     WHERE t.user_id=? AND (t.expires IS NULL OR t.expires>unixepoch())`,
   ).bind(vehicleId, ctx.userId).first();
 }
@@ -4207,4 +4230,103 @@ export async function saveTelegramRecord(
       .bind(crypto.randomUUID(), link.userId, link.version, id, id),
   ]);
   return !!results[0]?.meta.changes;
+}
+
+export async function setTelegramReminders(
+  db: D1Database,
+  ctx: TenantContext,
+  vehicleId: string,
+  choice: string,
+  enabled: boolean,
+) {
+  const grant =
+    `SELECT g.user_id,g.vehicle_id FROM telegram_vehicles g JOIN vehicles v ON v.id=g.vehicle_id
+ WHERE g.user_id=? AND g.vehicle_id=? AND g.choice=? AND v.tenant_id=?`;
+  const args = [ctx.userId, vehicleId, choice, ctx.tenantId];
+  const statement = enabled
+    ? db.prepare(`INSERT OR IGNORE INTO telegram_reminders(id,user_id,vehicle_id)
+ SELECT ?,user_id,vehicle_id FROM (${grant})`).bind(crypto.randomUUID(), ...args)
+    : db.prepare(`DELETE FROM telegram_reminders WHERE (user_id,vehicle_id) IN (${grant})`).bind(
+      ...args,
+    );
+  return !!(await statement.run()).meta.changes;
+}
+
+export function telegramReminderDestination(db: D1Database, chat: string) {
+  return db.prepare(`SELECT r.id,v.name FROM telegram_reminders r
+ JOIN telegram_fuel t ON t.user_id=r.user_id AND t.vehicle_id=r.vehicle_id
+ JOIN users u ON u.id=t.user_id JOIN vehicles v ON v.id=t.vehicle_id AND v.tenant_id=u.tenant_id
+ WHERE t.chat=? AND t.expires IS NULL`).bind(chat).first<{ id: string; name: string }>();
+}
+
+export async function confirmTelegramReminder(
+  db: D1Database,
+  chat: string,
+  id: string,
+  address: string | null,
+  language: "ru" | "en",
+) {
+  const guard = `WHERE id=? AND (user_id,vehicle_id) IN
+ (SELECT user_id,vehicle_id FROM telegram_fuel WHERE chat=? AND expires IS NULL)`;
+  const statement = address === null
+    ? db.prepare(`DELETE FROM telegram_reminders ${guard}`).bind(id, chat)
+    : db.prepare(`UPDATE telegram_reminders SET address=?,language=? ${guard}`).bind(
+      address,
+      language,
+      id,
+      chat,
+    );
+  return !!(await statement.run()).meta.changes;
+}
+
+async function notifyTelegram(
+  db: D1Database,
+  token: string,
+  rule: ReminderRule,
+  result: ReminderStatusResult,
+  severity: number,
+) {
+  const { results } = await db.prepare(
+    `SELECT r.id,r.address,r.language,v.name AS vehicle,v.odometer_unit AS unit
+ FROM telegram_reminders r JOIN users u ON u.id=r.user_id
+ JOIN vehicles v ON v.id=r.vehicle_id AND v.tenant_id=u.tenant_id
+ JOIN telegram_fuel t ON t.user_id=u.id AND t.expires IS NULL
+ WHERE r.vehicle_id=? AND v.tenant_id=? AND r.address IS NOT NULL`,
+  )
+    .bind(rule.vehicleId, rule.tenantId).all<TelegramTarget>();
+  const counts = { sent: 0, failed: 0 };
+  for (const target of results) {
+    const claim = crypto.randomUUID();
+    // A short lease prevents overlapping sweeps from both sending the same transition.
+    const lease = await db.prepare(
+      `INSERT INTO telegram_reminder_delivery(subscription_id,rule_id,claim,retry_after)
+    SELECT r.id,q.id,?,unixepoch()+300 FROM telegram_reminders r
+    JOIN reminder_rules q ON q.vehicle_id=r.vehicle_id
+    WHERE r.id=? AND r.address=? AND q.id=? AND q.tenant_id=? AND q.updated_at=?
+    ON CONFLICT(subscription_id,rule_id) DO UPDATE SET claim=excluded.claim,retry_after=excluded.retry_after
+    WHERE sent<? AND retry_after<=unixepoch()`,
+    )
+      .bind(claim, target.id, target.address, rule.id, rule.tenantId, rule.updatedAt, severity)
+      .run();
+    if (!lease.meta.changes) continue;
+    const state = await sendMaintenanceAlert(token, target, rule.label, result);
+    if (state === "blocked") {
+      await db.prepare("DELETE FROM telegram_reminders WHERE id=? AND address=?").bind(
+        target.id,
+        target.address,
+      ).run();
+    } else {
+      if (state === "reconfirm") {
+        await db.prepare("UPDATE telegram_reminders SET address=NULL WHERE id=? AND address=?")
+          .bind(target.id, target.address).run();
+      }
+      await db.prepare(
+        `UPDATE telegram_reminder_delivery SET sent=max(sent,?),claim=NULL,retry_after=0
+    WHERE subscription_id=? AND rule_id=? AND claim=?`,
+      ).bind(state === "sent" ? severity : 0, target.id, rule.id, claim).run();
+    }
+    if (state === "sent") counts.sent++;
+    else counts.failed++;
+  }
+  return counts;
 }

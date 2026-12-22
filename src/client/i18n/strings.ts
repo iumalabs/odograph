@@ -25,6 +25,12 @@ const en = {
   pairConfirm: "Confirm link",
   pairServiceActive:
     "Active in Telegram. Use /fuel for fill-ups, /service for maintenance or /vehicles to switch.",
+  pairRemindersOn: "Allow maintenance alerts",
+  pairRemindersOff: "Turn off alerts",
+  pairRemindersCancel: "Cancel alerts",
+  pairRemindersPending:
+    "In Telegram select this vehicle with /vehicles and send /reminders to confirm. The delivery address will be stored encrypted.",
+  pairRemindersActive: "Telegram alerts are on for upcoming and overdue maintenance.",
   pairServiceOn: "Allow service entries",
   pairServiceOff: "Disable service entries",
   pairActive: "Active in Telegram. Send photos or /fuel to log a fill-up, /vehicles to switch.",
@@ -366,6 +372,12 @@ const ru = {
   pairConfirm: "Подтвердить привязку",
   pairServiceActive:
     "Выбрана в Telegram. Для заправки отправьте /fuel, для ТО — /service, для смены машины — /vehicles.",
+  pairRemindersOn: "Включить напоминания о ТО",
+  pairRemindersOff: "Отключить напоминания",
+  pairRemindersCancel: "Отменить подключение",
+  pairRemindersPending:
+    "В Telegram выберите эту машину через /vehicles и отправьте /reminders для подтверждения. Адрес чата будет храниться в зашифрованном виде.",
+  pairRemindersActive: "Telegram сообщит о приближении срока ТО и о просрочке.",
   pairServiceOn: "Разрешить запись ТО",
   pairServiceOff: "Отключить запись ТО",
   pairActive:

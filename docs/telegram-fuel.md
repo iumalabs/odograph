@@ -44,6 +44,26 @@ Review and save to the service journal. Finish or cancel the current draft befor
 fuel and service. **Disable service entries** discards a pending service draft and leaves fuel
 logging available. The same photo limits and draft expiry apply to both operations.
 
+## Receive maintenance alerts
+
+1. Create a maintenance rule in Reminders. In **Fuel** for a vehicle shared with Telegram, choose
+   **Allow maintenance alerts**. Existing links start with alerts off.
+2. Select that vehicle with `/vehicles` in the linked private chat and send `/reminders`. Confirm
+   the vehicle name in the reply. Repeat for other vehicles as needed. The bot uses the language of
+   the confirming command (Russian or English).
+3. Each day at 08:00 UTC, Odograph evaluates the existing rules by date and mileage. An alert is due
+   in the last 10% of an interval and again when due or overdue. The message includes the vehicle,
+   task and known targets. Changing the active vehicle keeps subscriptions intact. Email and push
+   delivery are independent of Telegram.
+4. Select the vehicle and send `/reminders_off` or turn off alerts in Fuel. Removing vehicle access
+   or unlinking also deletes the corresponding subscriptions.
+
+The Worker stores the delivery address encrypted with a key derived from the bot token after chat
+confirmation. After token rotation send `/reminders` again for each vehicle. No additional secret or
+webhook configuration is needed. Failed deliveries retry on the next daily check. A blocked bot
+response removes the affected subscription. Telegram does not provide an atomic receipt with the
+database update, so a lost acknowledgement can result in a repeated alert.
+
 ## Keep photos with a record
 
 Once all required fields are present, the reply keyboard offers **Save without photos** and **Save
@@ -65,7 +85,7 @@ fields and save. Keep the single-use link private. This mode grants no permissio
 1. Create a dedicated bot using BotFather. Use separate bots in preview and production. Set the
    Worker secrets `TELEGRAM_BOT_NAME` (username without @), `TELEGRAM_BOT_TOKEN` and
    `TELEGRAM_WEBHOOK_SECRET` (an independent random value, for example 32 random bytes in hex).
-2. Apply migrations through 0027 and release via the [deployment workflow](deployment.md). The
+2. Apply migrations through 0028 and release via the [deployment workflow](deployment.md). The
    preview and production configurations include the AI binding. The local development configuration
    leaves AI disconnected. Without the binding or bot settings, the import controls stay hidden.
 3. Register the public HTTPS endpoint with
@@ -91,7 +111,7 @@ if (!(await response.json()).ok) throw Error("Webhook registration failed")
 4. Verify the complete flow with a test vehicle and two known readings. Confirm that the draft
    cannot create a record until the user confirms. Existing message-only webhooks need no changes.
    For local checks run
-   `deno task test tests/server/fuel-scans.test.ts tests/server/telegram-service.test.ts tests/server/telegram-vehicles.test.ts`
+   `deno task test tests/server/fuel-scans.test.ts tests/server/telegram-service.test.ts tests/server/telegram-vehicles.test.ts tests/server/telegram-reminders.test.ts`
    and, from e2e, `deno task test telegram-scan.spec.ts`. These checks use simulated external
    responses.
 
