@@ -22,7 +22,38 @@ reminderRules.get("/:id", async (c) => {
 });
 
 reminderRules.post("/:id/mark-done", rateLimitBySession, idempotent, async (c) => {
-  const rule = await markReminderRuleDone(c.env.DB, c.get("tenant"), c.req.param("id"));
+  // Older clients submit an empty POST. Never silently downgrade malformed details.
+  const raw = await c.req.text();
+  let details: Parameters<typeof markReminderRuleDone>[3];
+  if (raw) {
+    const body = await new Response(raw).json<Record<string, unknown>>().catch(() => null);
+    const { serviceDate, vehicleId, updatedAt, odometerReading, cost, notes, performedBy } = body ??
+      {};
+    if (
+      typeof serviceDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(serviceDate) ||
+      !Number.isFinite(Date.parse(serviceDate)) ||
+      new Date(serviceDate).toISOString().slice(0, 10) !== serviceDate ||
+      typeof vehicleId !== "string" || typeof updatedAt !== "string" ||
+      (odometerReading !== undefined &&
+        (typeof odometerReading !== "number" || !Number.isSafeInteger(odometerReading) ||
+          odometerReading < 0)) ||
+      (cost !== undefined && (typeof cost !== "number" || !Number.isFinite(cost) || cost < 0)) ||
+      (notes !== undefined && typeof notes !== "string") ||
+      (performedBy !== undefined && performedBy !== "self" && performedBy !== "shop")
+    ) return c.json({ error: "invalid_request" }, 400);
+    details = {
+      serviceDate,
+      vehicleId,
+      updatedAt,
+      odometerReading: odometerReading ?? null,
+      cost: cost ?? null,
+      notes: notes ?? null,
+      performedBy: performedBy ?? null,
+    };
+  }
+  const rule = await markReminderRuleDone(c.env.DB, c.get("tenant"), c.req.param("id"), details);
+  if (rule === "conflict") return c.json({ error: "reminder_changed" }, 409);
+  if (rule === "invalid") return c.json({ error: "invalid_request" }, 400);
   if (!rule) return c.notFound();
   return c.json(rule);
 });

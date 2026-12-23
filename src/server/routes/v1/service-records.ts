@@ -121,7 +121,7 @@ serviceRecords.delete("/:id", rateLimitBySession, idempotent, async (c) => {
   return c.body(null, 204);
 });
 
-serviceRecords.post("/:id/attachments", rateLimitBySession, async (c) => {
+serviceRecords.post("/:id/attachments", rateLimitBySession, idempotent, async (c) => {
   const tenant = c.get("tenant");
   const serviceRecordId = c.req.param("id");
 

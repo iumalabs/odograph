@@ -1217,12 +1217,13 @@ function serviceInsertStatements(
   now: string,
   input: ServiceRecordInput,
   link?: TelegramLink,
+  afterReminderUpdate = false,
 ) {
   const insertStmt = db.prepare(
     `INSERT INTO service_records
      (id, tenant_id, vehicle_id, service_date, description, odometer_reading, cost, notes, performed_by, duplicate_of_id, created_at, updated_at)
      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?
-     ${link ? telegramSaveGuard : ""}`,
+     ${link ? telegramSaveGuard : afterReminderUpdate ? "WHERE changes()=1" : ""}`,
   ).bind(
     id,
     ctx.tenantId,
@@ -1518,6 +1519,24 @@ export async function findAttachmentById(
     .bind(id, ctx.tenantId)
     .first<Attachment>();
   return row ?? null;
+}
+
+export async function serviceHistory(db: D1Database, ctx: TenantContext, vehicleId: string) {
+  const records = await listServiceRecords(db, ctx, vehicleId);
+  type FileInfo = Pick<Attachment, "id" | "contentType" | "size" | "createdAt">;
+  const { results } = await db.prepare(
+    `SELECT a.service_record_id AS recordId,a.id,a.content_type AS contentType,a.size,a.created_at AS createdAt
+    FROM service_record_attachments a JOIN service_records s ON s.id=a.service_record_id
+    WHERE a.tenant_id=? AND s.tenant_id=? AND s.vehicle_id=? ORDER BY a.created_at`,
+  )
+    .bind(ctx.tenantId, ctx.tenantId, vehicleId).all<FileInfo & { recordId: string }>();
+  const files = new Map<string, FileInfo[]>();
+  for (const { recordId, ...file } of results) {
+    const list = files.get(recordId) ?? [];
+    list.push(file);
+    files.set(recordId, list);
+  }
+  return records.map((record) => ({ ...record, attachments: files.get(record.id) ?? [] }));
 }
 
 export async function listAttachmentsForServiceRecord(
@@ -3322,55 +3341,73 @@ export async function findReminderRuleById(
   return { ...row, ...computeReminderStatus(row, currentOdometer, new Date()) };
 }
 
-/**
- * Resets last_done_date to today, and (only if the rule has a mileage interval)
- * last_done_odometer to the vehicle's current known odometer reading — an odometer-only rule
- * doesn't get a date reset and vice versa (spec.md Edge Cases). Same not-found-or-not-yours
- * contract as findReminderRuleById.
- */
-/**
- * Also logs a real service record documenting the work (specs/049), mirroring updatePlanCard's own
- * done-transition side effect exactly — never a fabricated cost/performer (constitution Principle
- * IV), and safe under retry because the /mark-done route's existing `idempotent` middleware already
- * short-circuits a replayed request before this function ever runs a second time (Principle III).
- */
+/** Detailed completions use the reviewed service values. Legacy empty requests use
+ * today and the current odometer. Only configured baselines advance. */
 export async function markReminderRuleDone(
   db: D1Database,
   ctx: TenantContext,
   id: string,
-): Promise<ReminderRuleWithStatus | null> {
-  const existing = await db
-    .prepare(`SELECT ${REMINDER_RULE_COLUMNS} FROM reminder_rules WHERE id = ? AND tenant_id = ?`)
-    .bind(id, ctx.tenantId)
-    .first<ReminderRule>();
-  if (!existing) return null;
-
+  details?: Omit<ServiceRecordInput, "description"> & { updatedAt: string; vehicleId: string },
+) {
+  const existing = await db.prepare(
+    `SELECT ${REMINDER_RULE_COLUMNS} FROM reminder_rules WHERE id=? AND tenant_id=?`,
+  )
+    .bind(id, ctx.tenantId).first<ReminderRule>();
+  if (!existing || (details && details.vehicleId !== existing.vehicleId)) return null;
+  if (details && details.updatedAt !== existing.updatedAt) return "conflict";
   const now = new Date();
-  const today = now.toISOString().slice(0, 10);
-  const lastDoneDate = existing.intervalDays !== null ? today : existing.lastDoneDate;
-  const currentOdometer = await currentOdometerQuery(db, ctx.tenantId, existing.vehicleId);
-  const lastDoneOdometer = existing.intervalDistance !== null
-    ? currentOdometer
-    : existing.lastDoneOdometer;
-
-  await db
-    .prepare(
-      `UPDATE reminder_rules SET last_done_date = ?, last_done_odometer = ?, updated_at = ?
-       WHERE id = ? AND tenant_id = ?`,
+  const date = details?.serviceDate ?? todayDateOnly();
+  const reading = details
+    ? details.odometerReading
+    : await currentOdometerQuery(db, ctx.tenantId, existing.vehicleId);
+  if (
+    details && (
+      (existing.intervalDistance !== null &&
+        (reading === null ||
+          (existing.lastDoneOdometer !== null && reading < existing.lastDoneOdometer))) ||
+      (existing.intervalDays !== null && existing.lastDoneDate && date < existing.lastDoneDate)
     )
-    .bind(lastDoneDate, lastDoneOdometer, now.toISOString(), id, ctx.tenantId)
-    .run();
-
-  await createServiceRecord(db, ctx, existing.vehicleId, {
-    serviceDate: todayDateOnly(),
-    description: existing.label,
-    odometerReading: currentOdometer,
-    cost: null,
-    notes: "Created from marking a reminder done — fill in the real details.",
-    performedBy: null,
-  });
-
-  return findReminderRuleById(db, ctx, id);
+  ) return "invalid";
+  const serviceRecordId = crypto.randomUUID();
+  const updatedAt = new Date(Math.max(+now, Date.parse(existing.updatedAt) + 1)).toISOString();
+  // The guarded update and both service statements share a D1 transaction.
+  // changes() gates the insert on winning this exact reminder revision.
+  const [update] = await db.batch([
+    db.prepare(`UPDATE reminder_rules SET last_done_date=?,last_done_odometer=?,updated_at=?,
+      cached_status=NULL,last_evaluated_at=NULL,last_notified_severity=NULL
+      WHERE id=? AND tenant_id=? AND updated_at=?`).bind(
+      existing.intervalDays !== null ? date : existing.lastDoneDate,
+      existing.intervalDistance !== null ? reading : existing.lastDoneOdometer,
+      updatedAt,
+      id,
+      ctx.tenantId,
+      existing.updatedAt,
+    ),
+    ...serviceInsertStatements(
+      db,
+      ctx,
+      existing.vehicleId,
+      serviceRecordId,
+      updatedAt,
+      {
+        serviceDate: date,
+        description: existing.label,
+        odometerReading: reading,
+        cost: details?.cost ?? null,
+        notes: details
+          ? details.notes
+          : "Created from marking a reminder done — fill in the real details.",
+        performedBy: details?.performedBy ?? null,
+      },
+      undefined,
+      true,
+    ),
+  ]);
+  if (!update?.meta.changes) return "conflict";
+  const rule = await findReminderRuleById(db, ctx, id);
+  if (!rule || !details) return rule;
+  const serviceRecord = await findServiceRecordById(db, ctx, serviceRecordId);
+  return { ...rule, serviceRecordId, serviceRecord };
 }
 
 /**
