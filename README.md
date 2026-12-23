@@ -45,6 +45,9 @@ into the web form once without linking. To log repairs and maintenance in chat, 
 service entries** in Fuel and send `/service`. For either kind of record, choose **Save with
 photos** to keep the pictures alongside the entry.
 
+To correct a saved fill-up or service entry, enable **Allow history and edits** and send
+[`/history`](docs/telegram-fuel.md#correct-a-saved-record).
+
 For an all-time spending and fuel economy summary, choose **Allow expense access** in Fuel for the
 linked vehicle and send [`/stats`](docs/telegram-fuel.md#check-vehicle-statistics) in Telegram.
 

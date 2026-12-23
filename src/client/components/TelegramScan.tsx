@@ -8,6 +8,7 @@ type Pairing = {
   linked: number;
   serviceEnabled?: number;
   statsEnabled?: number;
+  historyEnabled?: number;
   allowed?: number;
   activeChoice?: string;
   choice?: string;
@@ -91,7 +92,15 @@ export function TelegramScan(
     }
   }
   async function pair(
-    action: "pair" | "confirm" | "unlink" | "service" | "vehicle" | "reminders" | "stats",
+    action:
+      | "pair"
+      | "confirm"
+      | "unlink"
+      | "service"
+      | "vehicle"
+      | "reminders"
+      | "stats"
+      | "history",
   ) {
     setBusy(true);
     setInvalid(false);
@@ -108,6 +117,8 @@ export function TelegramScan(
             }
             : action === "confirm"
             ? { action, pin }
+            : action === "history"
+            ? { action, choice: pairing?.choice, enabled: !pairing?.historyEnabled }
             : action === "stats"
             ? { action, choice: pairing?.choice, enabled: !pairing?.statsEnabled }
             : action === "reminders"
@@ -163,6 +174,7 @@ export function TelegramScan(
           {canManage && pairing.reminders === "pending" && <div>{t("pairRemindersPending")}</div>}
           {canManage && pairing.reminders === "active" && <div>{t("pairRemindersActive")}</div>}
           {canManage && !!pairing.statsEnabled && <div>{t("pairStatsActive")}</div>}
+          {canManage && !!pairing.historyEnabled && <div>{t("pairHistoryActive")}</div>}
           {invalid && <div role="alert">{t("pairInvalid")}</div>}
         </div>
         {other && !!pairing.linked && (
@@ -190,6 +202,15 @@ export function TelegramScan(
             onClick={() => pair("stats")}
           >
             {t(pairing.statsEnabled ? "pairStatsOff" : "pairStatsOn")}
+          </button>
+        )}
+        {canManage && pairing.choice && pairing.historyEnabled !== undefined && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => pair("history")}
+          >
+            {t(pairing.historyEnabled ? "pairHistoryOff" : "pairHistoryOn")}
           </button>
         )}
         {canManage && pairing.choice && pairing.reminders && (
