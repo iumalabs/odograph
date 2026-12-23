@@ -1,4 +1,9 @@
-import { deletePendingAction, getAllPendingActionsInOrder, putPendingAction } from "./db";
+import {
+  deletePendingAction,
+  getAllPendingActionsInOrder,
+  putPendingAction,
+  replaceWithUploads,
+} from "./db";
 import { isOnline, subscribeNetworkStatus } from "./network-status";
 import type { PendingAction, PendingActionEntity, PendingActionType } from "./types";
 
@@ -12,6 +17,7 @@ export type EnqueueInput = {
   method: "POST" | "PATCH" | "DELETE";
   path: string;
   body: unknown;
+  files?: File[];
 };
 
 export type SyncEvent =
@@ -78,7 +84,8 @@ export async function init(): Promise<void> {
   // Anything still "syncing" from a previous session was interrupted mid-flight (tab closed,
   // device lost power) — safe to retry, never lost or double-applied (FR-008).
   actions = persisted.map((a) => (a.status === "syncing" ? { ...a, status: "pending" } : a));
-  nextSequence = actions.reduce((max, a) => Math.max(max, a.sequence), 0) + 1;
+  nextSequence =
+    actions.reduce((max, a) => Math.max(max, a.sequence + (a.receipts?.length ?? 0)), 0) + 1;
   online = isOnline();
   notify();
 
@@ -102,7 +109,10 @@ export async function enqueue(input: EnqueueInput): Promise<PendingAction> {
 
   const action: PendingAction = {
     id,
-    sequence: nextSequence++,
+    sequence: nextSequence,
+    ...(input.files?.length
+      ? { receipts: input.files.map((file) => ({ id: crypto.randomUUID(), file })) }
+      : {}),
     entity: input.entity,
     actionType: input.actionType,
     vehicleId: input.vehicleId,
@@ -115,9 +125,10 @@ export async function enqueue(input: EnqueueInput): Promise<PendingAction> {
     createdAt: new Date().toISOString(),
   };
 
+  nextSequence += 1 + (action.receipts?.length ?? 0);
+  await putPendingAction(action);
   actions = [...actions, action];
   notify();
-  await putPendingAction(action);
   void drain();
   return action;
 }
@@ -153,10 +164,14 @@ async function drain(): Promise<void> {
 
       let response: Response;
       try {
+        const upload = next.entity === "serviceAttachment" ? next.body as File : null;
         response = await fetch(next.path, {
           method: next.method,
-          headers: { "Content-Type": "application/json", "Idempotency-Key": next.id },
-          body: next.method === "DELETE" ? undefined : JSON.stringify(next.body),
+          headers: {
+            "Content-Type": upload?.type || "application/json",
+            "Idempotency-Key": next.id,
+          },
+          body: upload ?? (next.method === "DELETE" ? undefined : JSON.stringify(next.body)),
         });
       } catch {
         await setStatus(next, "pending");
@@ -168,9 +183,42 @@ async function drain(): Promise<void> {
         const responseBody = response.status === 204
           ? null
           : await response.json().catch(() => null);
-        actions = actions.filter((a) => a.id !== next.id);
+        const uploads: PendingAction[] = [];
+        if (next.receipts?.length) {
+          const recordId = next.entity === "serviceRecord"
+            ? next.resourceId
+            : (responseBody as { serviceRecordId?: string } | null)?.serviceRecordId;
+          if (!recordId) {
+            const rejected: PendingAction = {
+              ...next,
+              status: "rejected",
+              rejectReason: "missing_service_record",
+            };
+            await putPendingAction(rejected);
+            actions = actions.map((a) => a.id === next.id ? rejected : a);
+            notify();
+            continue;
+          }
+          for (const { id, file } of next.receipts) {
+            uploads.push({
+              id,
+              sequence: next.sequence + uploads.length + 1,
+              entity: "serviceAttachment",
+              actionType: "create",
+              resourceId: recordId,
+              vehicleId: next.vehicleId,
+              method: "POST",
+              path: "/api/v1/service-records/" + encodeURIComponent(recordId) + "/attachments",
+              body: file,
+              status: "pending",
+              rejectReason: null,
+              createdAt: next.createdAt,
+            });
+          }
+          await replaceWithUploads(next.id, uploads);
+        } else await deletePendingAction(next.id);
+        actions = actions.flatMap((a) => a.id === next.id ? uploads : [a]);
         notify();
-        await deletePendingAction(next.id);
         emitSync({ type: "synced", action: next, responseBody });
         continue;
       }

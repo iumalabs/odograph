@@ -33,6 +33,11 @@ PWA. The interface is available in English and Russian.
 | <img src="docs/icons/planner.svg" width="22" alt="">  | **Planner** — Estimate costs, flag urgent work and move jobs from idea to completion.   |
 | <img src="docs/icons/document.svg" width="22" alt=""> | **Documents** — Store insurance, registration and inspection records with expiry dates. |
 
+Open **Service** to log the date, mileage, cost and who did the work. Attach photos or PDF receipts
+before saving. Select a reminder or start from **Reminders** with **Mark done** to recalculate the
+next date and mileage from the actual service. Offline entries sync first, followed by their
+receipts.
+
 ![Light theme maintenance planner with jobs grouped by stage](docs/screenshots/planner.png)
 
 ## On your phone

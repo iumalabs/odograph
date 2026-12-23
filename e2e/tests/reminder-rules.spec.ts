@@ -48,6 +48,17 @@ test.describe("reminder rules — status computation (spec 011)", () => {
     const gearbox = reminderRuleRow(page, t("transmissionOilChange"));
     await expect(gearbox).toContainText(isoDaysAgo(5));
     await engine.getByRole("button", { name: t("markReminderDone") }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: t("cancelEdit") }).click();
+    await expect(dialog).toBeHidden();
+    await expect(engine.getByText(t("reminderStatusOverdue"))).toBeVisible();
+    await engine.getByRole("button", { name: t("markReminderDone") }).click();
+    const submit = dialog.getByRole("button", { name: t("serviceComplete") });
+    await submit.click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByLabel(t("odometerLabel")).fill("10000");
+    await submit.click();
+    await expect(dialog).toBeHidden();
     await expect(engine).toContainText("20000 km");
     await expect(gearbox).toContainText(isoDaysAgo(5));
     await expect(gearbox.getByText(t("reminderStatusOverdue"))).toBeVisible();
@@ -164,6 +175,9 @@ test.describe("reminder rules — status computation (spec 011)", () => {
     await expect(row.getByText(t("reminderStatusOverdue"), { exact: true })).toBeVisible();
 
     await row.getByRole("button", { name: t("markReminderDone") }).click();
+    await authedPage.getByRole("dialog").getByRole("button", { name: t("serviceComplete") })
+      .click();
+    await expect(authedPage.getByRole("dialog")).toBeHidden();
     await expect(row.getByText(t("reminderStatusOnTrack"), { exact: true })).toBeVisible();
   });
 
@@ -178,18 +192,17 @@ test.describe("reminder rules — status computation (spec 011)", () => {
       (res) => res.url().includes("/mark-done") && res.request().method() === "POST",
     );
     await row.getByRole("button", { name: t("markReminderDone") }).click();
-    await doneResponse;
-
-    // Known bug (github.com/maksimyugai/odograph/issues/180): the server-side auto-logged
-    // record never reaches `serviceRecords` client state via the offline queue's sync event —
-    // only a refetch triggered by re-selecting the vehicle (or, here, a reload) picks it up.
-    await authedPage.reload();
-    await expect(reminderRuleRow(authedPage, "Spark plugs")).toBeVisible();
+    const dialog = authedPage.getByRole("dialog");
+    await dialog.getByLabel(t("costLabel")).fill("125.75");
+    await dialog.getByLabel(t("notesLabel")).fill("New plugs");
+    await dialog.getByRole("button", { name: t("serviceComplete") }).click();
+    expect((await doneResponse).ok()).toBeTruthy();
     await goToView(authedPage, "service");
 
     const record = serviceRecordRow(authedPage, "Spark plugs");
     await expect(record).toBeVisible();
-    await expect(record).toContainText("Created from marking a reminder done");
+    await expect(record).toContainText("New plugs");
+    await expect(record).toContainText("125.75");
   });
 
   test("deleting a reminder removes it from the list", async ({ authedPage }) => {
@@ -204,5 +217,30 @@ test.describe("reminder rules — status computation (spec 011)", () => {
     await row.getByRole("button", { name: t("deleteReminderRule") }).click();
     await expect(authedPage.getByText("Cabin filter", { exact: true })).toHaveCount(0);
     await expect(authedPage.getByText(t("noReminderRulesYet"))).toBeVisible();
+  });
+
+  test("selecting a reminder in Service links the receipt and advances mileage", async ({ authedPage: page }) => {
+    await addReminderRule(page, {
+      label: "Oil filter",
+      intervalDistance: "8000",
+      lastDoneOdometer: "40000",
+    });
+    await goToView(page, "service");
+    await page.getByRole("combobox", { name: t("serviceLink"), exact: true }).selectOption({
+      label: "Oil filter",
+    });
+    await page.getByLabel(t("odometerLabel")).fill("49000");
+    await page.locator("form input[type=file]").setInputFiles({
+      name: "filter.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+        "base64",
+      ),
+    });
+    await page.getByRole("button", { name: t("serviceComplete") }).click();
+    await expect(serviceRecordRow(page, "Oil filter").getByRole("link")).toBeVisible();
+    await goToView(page, "reminders");
+    await expect(reminderRuleRow(page, "Oil filter")).toContainText("57000 km");
   });
 });

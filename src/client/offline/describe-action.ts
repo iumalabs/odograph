@@ -3,6 +3,7 @@ import type { PendingAction } from "./types";
 
 const ENTITY_LABEL_KEY = {
   vehicle: "entityVehicleLabel",
+  serviceAttachment: "attachmentsLabel",
   serviceRecord: "entityServiceRecordLabel",
   fuelRecord: "entityFuelRecordLabel",
   reminderRule: "entityReminderRuleLabel",
@@ -18,14 +19,11 @@ const ACTION_LABEL_KEY = {
 } as const;
 
 /**
- * A recognizable field from the action's own body, where one exists — delete/dismissDuplicate/
- * markDone act on an existing id, not a fresh payload, so there's nothing further to show for
- * those beyond the entity/action-type phrase itself.
+ * Include a description when the queued request carries one.
  */
 function recognizableField(action: PendingAction): string | null {
   if (
-    action.actionType === "delete" || action.actionType === "dismissDuplicate" ||
-    action.actionType === "markDone"
+    action.actionType === "delete" || action.actionType === "dismissDuplicate"
   ) {
     return null;
   }

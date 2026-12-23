@@ -4,6 +4,7 @@ import {
   addVehicle,
   goToView,
   selectVehicle,
+  serviceForm,
   serviceRecordRow,
   t,
 } from "../support/app.ts";
@@ -13,6 +14,35 @@ test.describe("service record CRUD & duplicate detection (specs 007, 010)", () =
     await addVehicle(authedPage, { name: "Service Test Car", odometerUnit: "km" });
     await selectVehicle(authedPage, "Service Test Car");
     await goToView(authedPage, "service");
+  });
+
+  test("keeps two receipts offline and restores their links after reload", async ({ authedPage: page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const form = serviceForm(page);
+    await form.getByLabel(t("serviceDescriptionLabel")).fill("New brakes");
+    await form.getByLabel(t("costLabel")).fill("345.50");
+    await form.getByLabel(t("odometerLabel")).fill("64000");
+    await form.locator('input[type="file"]').setInputFiles(
+      ["a.pdf", "b.pdf"].map((name) => ({
+        name,
+        mimeType: "application/pdf",
+        buffer: Buffer.from("%PDF-1.4\n" + name),
+      })),
+    );
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBeTruthy();
+    await page.context().setOffline(true);
+    await form.getByRole("button", { name: t("addServiceRecord") }).click();
+    const row = serviceRecordRow(page, "New brakes");
+    await expect(row).toBeVisible();
+    const saved = page.waitForResponse((res) =>
+      res.url().endsWith("/service-records") && res.request().method() === "POST"
+    );
+    await page.context().setOffline(false);
+    expect((await saved).ok()).toBeTruthy();
+    await expect(row.getByRole("link")).toHaveCount(2, { timeout: 15000 });
+    await page.reload();
+    await expect(row.getByRole("link")).toHaveCount(2, { timeout: 15000 });
   });
 
   test("adding a record with required fields shows it in the history", async ({ authedPage }) => {

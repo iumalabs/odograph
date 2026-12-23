@@ -126,7 +126,13 @@ export async function deleteReminderRule(id: string, vehicleId: string): Promise
   });
 }
 
-export async function markDone(id: string, vehicleId: string): Promise<void> {
+export async function markDone(
+  rule: ReminderRule,
+  vehicleId: string,
+  input: import("./service-records").ServiceInput,
+  files: File[],
+): Promise<void> {
+  const id = rule.id;
   await enqueue({
     entity: "reminderRule",
     actionType: "markDone",
@@ -134,6 +140,7 @@ export async function markDone(id: string, vehicleId: string): Promise<void> {
     targetId: id,
     method: "POST",
     path: `/api/v1/reminder-rules/${id}/mark-done`,
-    body: undefined,
+    body: { ...input, vehicleId, updatedAt: rule.updatedAt },
+    files,
   });
 }

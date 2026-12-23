@@ -11,6 +11,9 @@ export function formatRejectReason(reason: string | null): string {
 
   try {
     const parsed = JSON.parse(reason) as { error?: string };
+    if (parsed.error === "reminder_changed") return t("serviceChanged");
+    if (parsed.error === "file_too_large") return t("attachmentTooLargeError");
+    if (parsed.error === "unsupported_file_type") return t("attachmentUnsupportedTypeError");
     if (parsed.error === "invalid_request") return t("rejectReasonInvalidRequest");
   } catch {
     // Not JSON — fall through to showing the raw text.
