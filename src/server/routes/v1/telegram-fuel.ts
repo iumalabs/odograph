@@ -6,6 +6,7 @@ import {
   type TelegramMedia,
 } from "../../attachments/telegram";
 import {
+  correctTelegramRecord,
   type FuelRecordInput,
   listReminderRulesWithStatus,
   type ReminderRule,
@@ -14,6 +15,7 @@ import {
   type ServiceRecordInput,
   setTelegramDraft,
   switchTelegramVehicle,
+  telegramHistory,
   type TelegramLink,
   telegramLink,
   telegramVehicles,
@@ -24,6 +26,7 @@ import {
 type Field = keyof ScanValues | "date" | "description" | "notes" | "performedBy";
 type Draft = ScanValues & {
   kind?: "service" | "fuel";
+  correction?: { id: string; updatedAt: string; grant: string };
   completion?:
     & Pick<
       ReminderRule,
@@ -74,6 +77,14 @@ function words(ru: boolean) {
       start: "⛽ Заправка",
       vehicles: "🚗 Автомобили",
       stats: "📊 Статистика",
+      history: "📒 История",
+      historyDenied: "Разрешите просмотр и правку истории в разделе «Топливо» Odograph.",
+      historyHint: "Выберите запись для исправления.",
+      historyEmpty: "На этой странице нет записей.",
+      correcting:
+        "Правка записи. Выберите поле и сохраните изменения. Фотографии и сроки ТО останутся прежними.",
+      update: "💾 Сохранить изменения",
+      updated: "Запись обновлена.",
       due: "📅 Ближайшее ТО",
       next: "Следующее ТО",
       completing:
@@ -127,6 +138,14 @@ function words(ru: boolean) {
       start: "⛽ Fill-up",
       vehicles: "🚗 Vehicles",
       stats: "📊 Stats",
+      history: "📒 History",
+      historyDenied: "Allow history and edits in Odograph under Fuel.",
+      historyHint: "Select a record to correct it.",
+      historyEmpty: "No records on this page.",
+      correcting:
+        "Editing a saved record. Select a field, then save changes. Photos and reminders stay unchanged.",
+      update: "💾 Save changes",
+      updated: "Record updated.",
       due: "📅 Upcoming maintenance",
       next: "Next maintenance",
       completing:
@@ -228,7 +247,7 @@ function saveOptions(link: TelegramLink, d: Draft, w: Words) {
   const suffix = " #" + link.version.slice(0, 8);
   const count = d.photos?.length ?? 0;
   return {
-    plain: (count ? w.without : w.save) + suffix,
+    plain: (d.correction ? w.update : count ? w.without : w.save) + suffix,
     attach: count ? w.attach + " (" + count + ")" + suffix : null,
   };
 }
@@ -246,6 +265,34 @@ function review(link: TelegramLink, d: Draft, w: Words, notice = ""): Reply {
     cost: link.currency,
     date: "",
   };
+  if (d.correction) {
+    const service = d.kind === "service";
+    const fields: Field[] = service ? ["description", "date", "odometer", "cost"] : fuelFields;
+    // Web descriptions may exceed Telegram's message limit. Clip only the preview.
+    const lines = fields.map((k) => {
+      const value = String(d[k] ?? "—");
+      return f[k] + " · " + (value.length > 1200 ? value.slice(0, 1200) + "…" : value) + " " +
+        units[k];
+    });
+    const rows = service
+      ? [[f.description, f.date], [f.odometer, f.cost]]
+      : [[f.odometer, f.volume], [f.cost, f.date]];
+    if (d.editing && service && optional(d.editing)) rows.unshift([w.clear]);
+    if (!d.editing && d.manual.length) rows.unshift(...saveRows);
+    rows.push([w.cancel]);
+    return keyboard(
+      [
+        notice,
+        w.history + " · " + link.name.slice(0, 200),
+        ...lines,
+        d.editing
+          ? w.enter + " · " + f[d.editing] + " " +
+            (d.editing === "date" ? "YYYY-MM-DD" : units[d.editing])
+          : w.correcting,
+      ].filter(Boolean).join("\n"),
+      rows,
+    );
+  }
   if (d.kind === "service") {
     const rows = [d.completion ? [f.date] : [f.description, f.date], [f.odometer, f.cost], [
       f.performedBy,
@@ -292,9 +339,80 @@ function home(link: TelegramLink, w: Words, notice = "") {
   const actions = link.serviceEnabled ? [w.start, w.service] : [w.start];
   return keyboard([notice, link.name + " · " + link.unit, w.help].filter(Boolean).join("\n"), [
     actions,
-    [w.vehicles, w.stats],
+    [w.vehicles, w.stats, w.history],
     ...(link.reminderGrant ? [[w.due]] : []),
   ]);
+}
+
+async function historyMenu(
+  db: D1Database,
+  chat: string,
+  link: TelegramLink,
+  text: string,
+  w: Words,
+): Promise<Reply> {
+  const draft = parseDraft(link);
+  if (draft?.completion && draft.completion.subscription !== link.reminderGrant) {
+    return keyboard(w.stale, [[w.cancel]]);
+  }
+  if (draft) return review(link, draft, w, w.conflict);
+  if (!link.historyGrant) return home(link, w, w.historyDenied);
+  const size = 5;
+  const page = Number(text.match(/(?:^\/history | #)([1-9]\d{0,5})(?:-|$)/)?.[1] ?? 1);
+  const rows = await telegramHistory(db, link, (page - 1) * size, size + 1);
+  const current = await telegramLink(db, chat);
+  if (
+    current?.version !== link.version || current.historyGrant !== link.historyGrant ||
+    current.unit !== link.unit
+  ) return { text: w.stale };
+  const lines = [w.history + " · " + link.name.slice(0, 200)];
+  const keys: string[][] = [];
+  for (const [i, row] of rows.slice(0, size).entries()) {
+    const key = (await sha256Hex(
+      JSON.stringify([
+        link.historyGrant,
+        link.version,
+        row.kind,
+        row.id,
+        row.updatedAt,
+        link.unit,
+      ]),
+    )).slice(0, 12);
+    const icon = row.kind === "fuel" ? "⛽" : "🔧";
+    const button = "✏️ " + (i + 1) + " · " + icon + " " + row.date + " #" + page + "-" + key;
+    if (text === button) {
+      const d = newDraft(link, row.kind === "service");
+      delete d.editing;
+      d.correction = { id: row.id, updatedAt: row.updatedAt, grant: link.historyGrant };
+      d.odometer = row.odometer;
+      d.cost = row.cost;
+      d.date = row.date;
+      d.volume = row.volume;
+      if (row.description !== null) d.description = row.description;
+      const version = await setTelegramDraft(db, link, JSON.stringify(d));
+      return version ? review({ ...link, version }, d, w) : { text: w.stale };
+    }
+    const details = row.kind === "fuel"
+      ? row.volume + (link.unit === "km" ? " L" : " US gal")
+      : row.description?.replace(/\s+/g, " ").slice(0, 160);
+    lines.push(
+      [
+        (i + 1) + ". " + icon + " " + row.date,
+        details,
+        row.odometer !== null && row.odometer + " " + link.unit,
+        row.cost !== null && row.cost + " " + link.currency,
+      ].filter(Boolean).join(" · "),
+    );
+    keys.push([button]);
+  }
+  if (text.startsWith("✏️ ")) return home(link, w, w.stale + " /history");
+  const pages = [];
+  if (page > 1) pages.push("/history " + (page - 1));
+  if (rows.length > size) pages.push("/history " + (page + 1));
+  if (pages.length) keys.push(pages);
+  keys.push([w.back]);
+  lines.push(rows.length ? w.historyHint : w.historyEmpty);
+  return keyboard(lines.join("\n"), keys);
 }
 
 async function vehicleMenu(
@@ -505,6 +623,9 @@ export async function pairedMessage(
   const file = m.photo?.at(-1)?.file_id;
   const initial = await telegramLink(db, chat);
   if (!initial) return null;
+  if (text === w.history || /^\/history(?: [1-9]\d{0,5})?$/.test(text) || text.startsWith("✏️ ")) {
+    return historyMenu(db, chat, initial, text, w);
+  }
   if (text === w.due || /^\/due(?: \d{1,6})?$/.test(text) || text.startsWith("🛠 ")) {
     return maintenanceMenu(db, chat, initial, text, w, ru);
   }
@@ -554,6 +675,30 @@ export async function pairedMessage(
       if (!d && !file && !fuel && !service) return home(link, w);
       d ??= newDraft(link, service);
       const fields = d.kind === "service" ? serviceFields : fuelFields;
+      if (d.correction) {
+        if (file || service || fuel) return review(link, d, w, w.conflict);
+        if (text === w.fields.notes || text === w.fields.performedBy) {
+          return review(link, d, w, w.invalid);
+        }
+        if (text.startsWith("💾") || text.startsWith(w.save) || text.startsWith(w.attach)) {
+          if (!d.manual.length || d.editing || text !== saveOptions(link, d, w).plain) {
+            return review(link, d, w, w.stale);
+          }
+          const ok = await correctTelegramRecord(db, link, {
+            id: d.correction.id,
+            updatedAt: d.correction.updatedAt,
+            kind: d.kind ?? "fuel",
+            date: d.date,
+            description: d.description ?? null,
+            volume: d.volume,
+            cost: d.cost,
+            odometer: d.odometer,
+          });
+          return ok
+            ? home(link, w, w.updated + " /history")
+            : keyboard(w.stale + " /cancel → /history", [[w.cancel]]);
+        }
+      }
       const field = fields.find((k) => text === w.fields[k]);
       if (file) {
         const photos = [...new Set([...(d.photos ?? []), file])];

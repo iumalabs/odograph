@@ -11,6 +11,7 @@ import {
   startTelegramPair,
   telegramLink,
   type TenantContext,
+  updateFuelRecord,
 } from "../../src/server/db/repository";
 import { fuelScans } from "../../src/server/routes/v1/fuel-scans";
 import { pairedMessage, type Reply } from "../../src/server/routes/v1/telegram-fuel";
@@ -48,6 +49,7 @@ async function setup() {
         activeChoice: string;
         choice: string;
         statsEnabled: number;
+        historyEnabled: number;
         allowed: number;
         serviceEnabled: number;
       };
@@ -69,6 +71,13 @@ async function setup() {
       body: JSON.stringify({ action: "stats", enabled, choice }),
     }, env)).status;
   }
+  async function history(enabled = true, choice = activeChoice) {
+    return (await fuelScans.request("/vehicle/" + first + "/pair", {
+      method: "POST",
+      headers: { ...headers, "X-Odograph": "scan" },
+      body: JSON.stringify({ action: "history", enabled, choice }),
+    }, env)).status;
+  }
   async function send(text: string, language_code = "en") {
     const reply = await pairedMessage(db, chat, {
       text,
@@ -77,7 +86,7 @@ async function setup() {
     }, () => Promise.reject(Error("unexpected photo")));
     return reply!;
   }
-  return { owner, first, second, chat, send, status, grant, pair, add, stats };
+  return { owner, first, second, chat, send, status, grant, pair, add, stats, history };
 }
 function buttons(reply: Reply) {
   const markup = reply.reply_markup;
@@ -226,4 +235,104 @@ it("reports miles and US gallons for the selected vehicle", async () => {
   expect(report).toContain("440 mi");
   expect(report).toContain("24.00 mpg");
   expect(report).toContain("0.50 KGS/mi");
+});
+
+async function historySetup() {
+  const s = await setup();
+  const fuel = (day: number, id = s.first) =>
+    createFuelRecord(db, s.owner, id, {
+      fuelDate: "2026-01-0" + day,
+      odometerReading: 1000 * day,
+      volume: 40,
+      cost: 200,
+      station: "private station",
+      notes: "private notes",
+    });
+  const record = await fuel(1);
+  await fuel(8, s.second);
+  expect((await s.status(s.first)).historyEnabled).toBe(0);
+  await s.stats(s.first, true, (await s.status(s.first)).choice);
+  expect((await s.send("/history")).text).toContain("Allow history");
+  expect(await s.history(true, "stale")).toBe(409);
+  expect(await s.history()).toBe(204);
+  const list = () => listFuelRecordsWithEconomy(db, s.owner, s.first);
+  return { ...s, fuel, record, list };
+}
+it("pages only current vehicle entries and saves a correction once without exposing private fields", async () => {
+  const s = await historySetup();
+  for (let i = 2; i < 7; i++) await s.fuel(i);
+  const first = await s.send("📒 History");
+  expect(first.text).toContain("2026-01-06");
+  expect(first.text).not.toContain("2026-01-08");
+  expect(first.text).not.toContain("2026-01-01");
+  expect(buttons(first)).toContain("/history 2");
+  const page = await s.send("/history 2");
+  expect(page.text).not.toContain("private");
+  const edit = buttons(page)[0]!;
+  expect((await s.send(edit)).text).toContain("Editing");
+  await s.send("Volume");
+  const save = buttons(await s.send("38,5"))[0]!;
+  expect(save).toContain("💾");
+  const replies = await Promise.all([s.send(save), s.send(save)]);
+  expect(replies.filter((r) => r.text.includes("Record updated"))).toHaveLength(1);
+  expect((await telegramLink(db, s.chat))?.draft).toBeNull();
+  const records = await s.list();
+  expect(records).toHaveLength(6);
+  expect(records.find((r) => r.id === s.record.id)).toMatchObject({
+    volume: 38.5,
+    station: "private station",
+    notes: "private notes",
+  });
+  expect((await s.send(edit)).text).toContain("changed");
+});
+it("rejects stale revisions, revocation and old menus and preserves an unrelated draft", async () => {
+  const s = await historySetup();
+  const edit = buttons(await s.send("/history"))[0]!;
+  await s.send(edit);
+  await s.send("Total");
+  const save = buttons(await s.send("90"))[0]!;
+  await updateFuelRecord(db, s.owner, s.record.id, { cost: 300 });
+  expect((await s.send(save)).text).toContain("changed");
+  await s.send("/cancel");
+  const fresh = buttons(await s.send("/history"))[0]!;
+  await s.send(fresh);
+  await s.send("Total");
+  const revoked = buttons(await s.send("95"))[0]!;
+  await s.history(false);
+  expect((await telegramLink(db, s.chat))?.draft).toBeNull();
+  await s.history();
+  await s.send(revoked);
+  await s.send(fresh);
+  expect((await s.list())[0]?.cost).toBe(300);
+  expect((await telegramLink(db, s.chat))?.draft).toBeNull();
+  await s.send("/fuel");
+  const before = await telegramLink(db, s.chat);
+  await s.send("/history");
+  await s.history(false);
+  expect((await telegramLink(db, s.chat))?.draft).toBe(before?.draft);
+});
+it("requires service access and preserves service notes and performer on edits", async () => {
+  const s = await historySetup();
+  await createServiceRecord(db, s.owner, s.first, {
+    description: "Oil",
+    cost: 100,
+    odometerReading: null,
+    serviceDate: "2026-02-01",
+    notes: "private",
+    performedBy: "shop",
+  });
+  expect((await s.send("/history")).text).not.toContain("Oil");
+  await setTelegramService(db, s.owner, s.first, true);
+  const menu = await s.send("📒 История", "ru");
+  expect(menu.text).toContain("Oil");
+  const review = await s.send(buttons(menu)[0]!, "ru");
+  expect(review.text).not.toContain("private");
+  await s.send("Работы", "ru");
+  const save = buttons(await s.send("Замена масла", "ru"))[0]!;
+  expect((await s.send(save, "ru")).text).toContain("обновлена");
+  expect(await listServiceRecords(db, s.owner, s.first)).toMatchObject([{
+    description: "Замена масла",
+    notes: "private",
+    performedBy: "shop",
+  }]);
 });
