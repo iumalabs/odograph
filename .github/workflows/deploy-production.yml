@@ -21,7 +21,7 @@ concurrency:
 jobs:
   deploy:
     # Tag push + workflow_dispatch only, no pull_request trigger — bare deploy-tier label is fine.
-    runs-on: [self-hosted, deploy]
+    runs-on: ${{ vars.RUNNER_MODE == 'hosted' && 'ubuntu-latest' || fromJSON('["self-hosted", "deploy"]') }}
     environment:
       name: production
       url: https://odograph.iuma.dev

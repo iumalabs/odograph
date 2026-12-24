@@ -17,7 +17,7 @@ permissions:
 jobs:
   release-please:
     # push-to-main only, no pull_request trigger — bare general-tier label is fine.
-    runs-on: [self-hosted, general]
+    runs-on: ${{ vars.RUNNER_MODE == 'hosted' && 'ubuntu-latest' || fromJSON('["self-hosted", "general"]') }}
     steps:
       - id: release
         uses: googleapis/release-please-action@v5
