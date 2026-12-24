@@ -3727,6 +3727,8 @@ export type WriteOperationRecord = {
  * request's cached response (found via a test-coverage audit; constitution Principle III requires
  * idempotency to never fail silently, and returning the wrong cached response for a different
  * operation is exactly that: a silent, wrong success).
+ *
+ * Ignores rejections: older versions stored them, and they must not block a retry (issue #349).
  */
 export async function findWriteOperation(
   db: D1Database,
@@ -3739,7 +3741,8 @@ export async function findWriteOperation(
     .prepare(
       `SELECT status_code AS statusCode, response_body AS responseBody
        FROM write_operations
-       WHERE tenant_id = ? AND method = ? AND path = ? AND idempotency_key = ?`,
+       WHERE tenant_id = ? AND method = ? AND path = ? AND idempotency_key = ?
+         AND status_code < 300`,
     )
     .bind(ctx.tenantId, method, path, idempotencyKey)
     .first<WriteOperationRecord>();
@@ -3747,7 +3750,8 @@ export async function findWriteOperation(
 }
 
 /**
- * `ON CONFLICT DO NOTHING` rather than letting a duplicate insert throw: a genuine race (the same
+ * Never replaces a stored success, only a rejection left by an older version (issue #349). A
+ * conflict is ignored rather than letting a duplicate insert throw: a genuine race (the same
  * key arriving twice concurrently, both missing the pre-check) should not surface as a 500 to
  * whichever request loses the race — its own handler result is still returned to its caller
  * normally, it just isn't the copy that ends up canonical in the ledger.
@@ -3767,7 +3771,9 @@ export async function recordWriteOperation(
     .prepare(
       `INSERT INTO write_operations (tenant_id, idempotency_key, method, path, status_code, response_body)
        VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT (tenant_id, method, path, idempotency_key) DO NOTHING`,
+       ON CONFLICT (tenant_id, method, path, idempotency_key) DO UPDATE
+         SET status_code = excluded.status_code, response_body = excluded.response_body
+         WHERE write_operations.status_code >= 300`,
     )
     .bind(
       ctx.tenantId,

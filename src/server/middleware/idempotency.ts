@@ -16,10 +16,9 @@ import type { AppEnv } from "../types";
  * unrelated request with the first request's cached response — that would be a silent wrong
  * success, exactly what Principle III forbids.
  *
- * Only 2xx and "real" 4xx outcomes are stored. 401 (session expired) and 429 (rate limited) are
- * deliberately never stored — those are exactly the failure classes spec 020's client-side drain
- * loop treats as transient/retryable, not a final answer worth locking in permanently. 5xx isn't
- * stored either, for the same reason.
+ * Only successful outcomes are stored. A 4xx is returned before anything is written, so running the
+ * request again cannot apply it twice, and replaying it would make the sync review screen's Retry
+ * (spec 021) fail forever, even after the cause is gone (issue #349). A 5xx is transient.
  */
 export const idempotent = createMiddleware<AppEnv>(async (c, next) => {
   const idempotencyKey = c.req.header("Idempotency-Key");
@@ -49,9 +48,7 @@ export const idempotent = createMiddleware<AppEnv>(async (c, next) => {
   await next();
 
   const status = c.res.status;
-  const shouldStore = status < 300 ||
-    (status >= 400 && status < 500 && status !== 401 && status !== 429);
-  if (shouldStore) {
+  if (status < 300) {
     const responseBody = await c.res.clone().text();
     await recordWriteOperation(c.env.DB, tenant, {
       idempotencyKey,

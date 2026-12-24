@@ -45,6 +45,46 @@ test.describe("service record CRUD & duplicate detection (specs 007, 010)", () =
     await expect(row.getByRole("link")).toHaveCount(2, { timeout: 15000 });
   });
 
+  // Uses real server responses: a mocked rejection never reaches the server's idempotency ledger,
+  // which is what used to block the retry (issue #349).
+  test("retrying a rejected edit works once the record exists again", async ({ authedPage: page }) => {
+    await addServiceRecord(page, { date: "2026-06-01", description: "Belt" });
+    const { vehicles } = await (await page.request.get("/api/v1/vehicles")).json();
+    const listUrl = `/api/v1/vehicles/${vehicles[0].id}/service-records`;
+    const [{ id }] = Object.values(await (await page.request.get(listUrl)).json())[0] as {
+      id: string;
+    }[];
+
+    await page.context().setOffline(true);
+    await serviceRecordRow(page, "Belt").getByRole("button", { name: t("editRecord") }).click();
+    const save = page.getByRole("button", { name: t("saveEdit"), exact: true });
+    await save.locator("xpath=ancestor::*[.//input][1]").getByLabel(t("serviceDescriptionLabel"))
+      .fill("Belt and pulley");
+    await save.click();
+    await page.request.delete(`/api/v1/service-records/${id}`);
+    await page.context().setOffline(false);
+    await goToView(page, "review");
+    const rejected = page.getByText(/Belt and pulley/);
+    const retry = page.getByRole("button", { name: t("retryAction"), exact: true });
+    await expect(rejected).toBeVisible();
+
+    // Still missing, so the retry is refused again.
+    const refused = page.waitForResponse((res) => res.request().method() === "PATCH");
+    await retry.click();
+    expect((await refused).status()).toBe(404);
+    await expect(rejected).toBeVisible();
+
+    await page.request.post(listUrl, {
+      data: { id, serviceDate: "2026-06-01", description: "Belt" },
+    });
+    const accepted = page.waitForResponse((res) => res.request().method() === "PATCH");
+    await retry.click();
+    expect((await accepted).status()).toBe(200);
+    await expect(page.getByText(t("syncReviewEmpty"))).toBeVisible();
+    const record = await (await page.request.get(`/api/v1/service-records/${id}`)).json();
+    expect(record.description).toBe("Belt and pulley");
+  });
+
   test("adding a record with required fields shows it in the history", async ({ authedPage }) => {
     await expect(authedPage.getByText(t("noServiceRecordsYet"))).toBeVisible();
     await addServiceRecord(authedPage, { date: "2026-01-15", description: "Oil change" });
