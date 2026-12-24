@@ -43,3 +43,14 @@ export async function getAllPendingActionsInOrder(): Promise<PendingAction[]> {
   const db = await openQueueDb();
   return db.getAllFromIndex(STORE_NAME, "sequence");
 }
+
+// Never leave a gap between removing the parent and persisting its file uploads.
+export async function replaceWithUploads(id: string, uploads: PendingAction[]) {
+  const db = await openQueueDb();
+  const tx = db.transaction(STORE_NAME, "readwrite");
+  await Promise.all([
+    tx.store.delete(id),
+    ...uploads.map((upload) => tx.store.put(upload)),
+    tx.done,
+  ]);
+}

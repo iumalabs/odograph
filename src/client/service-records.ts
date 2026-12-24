@@ -3,6 +3,7 @@ import type { PendingAction } from "./offline/types";
 import { compressImageIfNeeded } from "./compress-image";
 
 export type ServiceRecord = {
+  attachments?: Attachment[];
   id: string;
   tenantId: string;
   vehicleId: string;
@@ -59,7 +60,7 @@ async function jsonFetch<T>(path: string, init?: RequestInit): Promise<T> {
 
 export async function listServiceRecords(vehicleId: string): Promise<ServiceRecord[]> {
   const { serviceRecords } = await jsonFetch<{ serviceRecords: ServiceRecord[] }>(
-    `/api/v1/vehicles/${vehicleId}/service-records`,
+    `/api/v1/vehicles/${vehicleId}/service-records?attachments=1`,
   );
   return serviceRecords;
 }
@@ -97,17 +98,18 @@ export function hydrateOptimisticServiceRecord(action: PendingAction): ServiceRe
   };
 }
 
-/** Routes through the offline write queue (spec 020). */
+export type ServiceInput = {
+  serviceDate: string;
+  description: string;
+  odometerReading?: number;
+  cost?: number;
+  notes?: string;
+  performedBy?: "self" | "shop";
+};
 export async function createServiceRecord(
   vehicleId: string,
-  input: {
-    serviceDate: string;
-    description: string;
-    odometerReading?: number;
-    cost?: number;
-    notes?: string;
-    performedBy?: "self" | "shop";
-  },
+  input: ServiceInput,
+  files?: File[],
 ): Promise<ServiceRecord> {
   const action = await enqueue({
     entity: "serviceRecord",
@@ -116,6 +118,7 @@ export async function createServiceRecord(
     method: "POST",
     path: `/api/v1/vehicles/${vehicleId}/service-records`,
     body: input,
+    files,
   });
   return hydrateOptimisticServiceRecord(action);
 }

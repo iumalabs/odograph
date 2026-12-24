@@ -182,7 +182,7 @@ export async function addServiceRecord(
  * test once two fuel rows existed simultaneously).
  */
 function rowContaining(page: Page, exactText: string, parentHops: number): Locator {
-  let locator = page.getByText(exactText, { exact: true });
+  let locator = page.getByText(exactText, { exact: true }).and(page.locator(":not(option)"));
   for (let i = 0; i < parentHops; i++) locator = locator.locator("..");
   return locator;
 }

@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { type SaveService, ServiceForm } from "./ServiceForm";
 import type { ReminderRule, ReminderStatus } from "../reminder-rules";
 import type { WithSyncStatus } from "../offline/merge";
 import { convertDistance } from "../distance";
@@ -23,7 +25,8 @@ type ReminderRulePanelProps = {
   lastDoneOdometer: string;
   onLastDoneOdometerChange: (value: string) => void;
   onAddRule: () => void;
-  onMarkDone: (ruleId: string) => void;
+  onMarkDone: SaveService;
+  currency: string;
   onDeleteRule: (ruleId: string) => void;
 };
 
@@ -121,6 +124,7 @@ export function ReminderRulePanel(props: ReminderRulePanelProps) {
     onDeleteRule,
   } = props;
 
+  const [completing, setCompleting] = useState<ReminderRule>();
   const oilChoices = [
     { title: t("engineOil"), name: t("engineOilChange") },
     { title: t("transmissionOil"), name: t("transmissionOilChange") },
@@ -146,6 +150,15 @@ export function ReminderRulePanel(props: ReminderRulePanelProps) {
       }}
     >
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        {completing && (
+          <ServiceForm
+            rule={completing}
+            currency={props.currency}
+            unit={vehicleOdometerUnit}
+            onClose={() => setCompleting(undefined)}
+            onSave={onMarkDone}
+          />
+        )}
         {rules.length === 0
           ? (
             <div
@@ -281,15 +294,17 @@ export function ReminderRulePanel(props: ReminderRulePanelProps) {
                     >
                       <button
                         type="button"
-                        onClick={() => onMarkDone(rule.id)}
+                        disabled={!!rule.syncStatus}
+                        onClick={() => setCompleting(rule)}
                         style={{
-                          background: "transparent",
-                          border: "1px solid var(--line)",
-                          borderRadius: "var(--radius-sm)",
-                          padding: "4px 8px",
-                          color: "var(--dim)",
-                          font: "500 10.5px var(--font-mono)",
+                          background: "var(--acc)",
+                          color: "var(--on-acc)",
+                          border: "none",
+                          borderRadius: 10,
+                          padding: "10px 14px",
+                          font: "600 13px var(--font-ui)",
                           cursor: "pointer",
+                          opacity: rule.syncStatus ? .5 : 1,
                         }}
                       >
                         {t("markReminderDone")}

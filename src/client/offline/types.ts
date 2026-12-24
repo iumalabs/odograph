@@ -1,6 +1,7 @@
 export type PendingActionEntity =
   | "vehicle"
   | "serviceRecord"
+  | "serviceAttachment"
   | "fuelRecord"
   | "reminderRule"
   | "planCard";
@@ -25,6 +26,7 @@ export type PendingAction = {
   method: "POST" | "PATCH" | "DELETE";
   path: string;
   body: unknown;
+  receipts?: { id: string; file: File }[];
   status: PendingActionStatus;
   rejectReason: string | null;
   createdAt: string;

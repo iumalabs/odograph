@@ -1043,3 +1043,66 @@ describe("owners without a deliverable email (User Story 4)", () => {
     expect(await lastNotifiedSeverityOf(otherRule.id)).toBe("overdue");
   });
 });
+
+it("completes a detailed service once and advances both intervals from actual values", async () => {
+  const { cookie } = await createSession();
+  const vehicleId = await createVehicleId(cookie);
+  const rule = await (await createReminderRule(cookie, vehicleId, {
+    label: "Engine oil",
+    intervalDays: 30,
+    lastDoneDate: "2025-01-01",
+    intervalDistance: 10000,
+    lastDoneOdometer: 50000,
+  })).json<{ id: string; updatedAt: string }>();
+  const fields = {
+    serviceDate: "2026-01-02",
+    odometerReading: 61000,
+    cost: 125.75,
+    performedBy: "shop",
+    notes: "Filter included",
+  };
+  const save = (patch = {}, owner = cookie) =>
+    SELF.fetch(`https://example.com/api/v1/reminder-rules/${rule.id}/mark-done`, {
+      method: "POST",
+      headers: {
+        Cookie: owner,
+        "Content-Type": "application/json",
+        "Idempotency-Key": crypto.randomUUID(),
+      },
+      body: JSON.stringify({ vehicleId, updatedAt: rule.updatedAt, ...fields, ...patch }),
+    });
+  for (
+    const patch of [{ odometerReading: undefined }, { odometerReading: 49000 }, { cost: -1 }, {
+      serviceDate: "2026-02-30",
+    }]
+  ) expect((await save(patch)).status).toBe(400);
+  expect((await save({}, (await createSession()).cookie)).status).toBe(404);
+  const responses = await Promise.all([save(), save()]);
+  expect(responses.map((r) => r.status).sort()).toEqual([200, 409]);
+  const result = await responses.find((r) => r.ok)!.json<{ serviceRecordId: string }>();
+  expect(result).toMatchObject({
+    dueDate: "2026-02-01",
+    dueOdometer: 71000,
+    serviceRecordId: expect.any(String),
+    serviceRecord: { ...fields, id: result.serviceRecordId },
+  });
+  expect(await listServiceRecords(cookie, vehicleId)).toEqual([
+    expect.objectContaining({ ...fields, id: result.serviceRecordId, description: "Engine oil" }),
+  ]);
+  const key = crypto.randomUUID();
+  const upload = () =>
+    SELF.fetch(`https://example.com/api/v1/service-records/${result.serviceRecordId}/attachments`, {
+      method: "POST",
+      headers: { Cookie: cookie, "Content-Type": "application/pdf", "Idempotency-Key": key },
+      body: "%PDF-1.4\nreceipt",
+    });
+  const receipt = await upload();
+  expect(receipt.status).toBe(201);
+  const metadata = await receipt.json();
+  expect(await (await upload()).json()).toEqual(metadata);
+  const history = await SELF.fetch(
+    `https://example.com/api/v1/vehicles/${vehicleId}/service-records?attachments=1`,
+    { headers: { Cookie: cookie } },
+  );
+  expect(await history.json()).toMatchObject({ serviceRecords: [{ attachments: [metadata] }] });
+});

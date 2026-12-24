@@ -32,6 +32,7 @@ import {
   listVehiclePhotos,
   listVehicles,
   removeVehicleCoverPhoto,
+  serviceHistory,
   updateVehicle,
 } from "../../db/repository";
 import type {
@@ -368,7 +369,11 @@ vehicles.get("/:vehicleId/service-records", async (c) => {
   const vehicle = await findVehicleById(c.env.DB, tenant, vehicleId);
   if (!vehicle) return c.notFound();
 
-  const results = await listServiceRecords(c.env.DB, tenant, vehicleId);
+  const results = await (c.req.query("attachments") === "1" ? serviceHistory : listServiceRecords)(
+    c.env.DB,
+    tenant,
+    vehicleId,
+  );
   return c.json({ serviceRecords: results });
 });
 

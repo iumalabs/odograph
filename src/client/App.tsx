@@ -1,3 +1,4 @@
+import type { SaveService } from "./components/ServiceForm";
 import { lazy, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { addPasskey, loginWithPasskey, registerWithPasskey } from "./auth/passkey";
 import type { PasskeyIdentity } from "./auth/passkey";
@@ -191,9 +192,6 @@ export function App() {
     readStoredSelectedVehicleId()
   );
   const [serviceRecords, setServiceRecords] = useState<ServiceRecord[]>([]);
-  const [serviceDate, setServiceDate] = useState("");
-  const [serviceDescription, setServiceDescription] = useState("");
-  const [servicePerformedBy, setServicePerformedBy] = useState<"self" | "shop" | null>(null);
   const [attachmentsByRecordId, setAttachmentsByRecordId] = useState<Record<string, Attachment[]>>(
     {},
   );
@@ -486,12 +484,22 @@ export function App() {
       const record = responseBody as T;
       setState((current) =>
         current.some((existing) => existing.id === record.id)
-          ? current.map((existing) => existing.id === record.id ? record : existing)
+          ? current.map((existing) =>
+            existing.id === record.id ? { ...existing, ...record } : existing
+          )
           : [...current, record]
       );
     }
 
-    return onSyncEvent((event) => {
+    let active = true;
+    function refreshServiceHistory(vehicleId: string) {
+      listServiceRecords(vehicleId).then((records) => {
+        if (active) setServiceRecords(records);
+      }).catch(() => {
+        if (active) setError(t("genericError"));
+      });
+    }
+    const unsubscribe = onSyncEvent((event) => {
       if (event.type === "needsReauth") {
         // This app has no separate sign-out/session-expired screen — reusing LandingPage (already
         // shown whenever `identity` is null, specs/056) is the smallest correct way to get the
@@ -502,7 +510,12 @@ export function App() {
       if (event.type !== "synced") return;
       const { action, responseBody } = event;
 
-      if (action.entity === "vehicle") {
+      if (action.entity === "serviceAttachment") {
+        setAttachmentsByRecordId((current) => ({
+          ...current,
+          [action.resourceId]: [...(current[action.resourceId] ?? []), responseBody as Attachment],
+        }));
+      } else if (action.entity === "vehicle") {
         upsert<Vehicle>(setVehicles, action.actionType, action.resourceId, responseBody);
       } else if (action.entity === "serviceRecord" && action.vehicleId === selectedVehicleId) {
         upsert<ServiceRecord>(
@@ -514,33 +527,26 @@ export function App() {
       } else if (action.entity === "fuelRecord" && action.vehicleId === selectedVehicleId) {
         upsert<FuelRecord>(setFuelRecords, action.actionType, action.resourceId, responseBody);
       } else if (action.entity === "reminderRule" && action.vehicleId === selectedVehicleId) {
-        upsert<ReminderRule>(
-          setReminderRules,
-          action.actionType,
-          action.resourceId,
-          responseBody,
-        );
-        // markDone auto-logs a service record server-side (spec 049) — the reminder-rule
-        // response has no way to carry that second record, so refetch it directly.
+        const { serviceRecord, ...rule } =
+          responseBody as ReminderRule & { serviceRecord?: ServiceRecord } ?? {};
+        upsert<ReminderRule>(setReminderRules, action.actionType, action.resourceId, rule);
         if (action.actionType === "markDone" && selectedVehicleId) {
-          listServiceRecords(selectedVehicleId).then(setServiceRecords).catch(() =>
-            setError(t("genericError"))
-          );
+          if (serviceRecord) {
+            upsert<ServiceRecord>(setServiceRecords, "create", serviceRecord.id, serviceRecord);
+          } else refreshServiceHistory(selectedVehicleId); // Older queued requests return just the rule.
         }
       } else if (action.entity === "planCard" && action.vehicleId === selectedVehicleId) {
         upsert<PlanCard>(setPlanCards, action.actionType, action.resourceId, responseBody);
-        // Same auto-log side effect as reminderRule markDone above, triggered by advancing a
-        // plan card's stage to "done" instead of a dedicated action type.
         if (
           action.actionType === "update" && selectedVehicleId &&
           (action.body as { stage?: unknown } | undefined)?.stage === "done"
-        ) {
-          listServiceRecords(selectedVehicleId).then(setServiceRecords).catch(() =>
-            setError(t("genericError"))
-          );
-        }
+        ) refreshServiceHistory(selectedVehicleId);
       }
     });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, [selectedVehicleId]);
 
   // Maps the server's specific magic-link error codes to actionable copy instead of routing every
@@ -815,10 +821,15 @@ export function App() {
     handle(() => deleteFuelRecord(recordId, selectedVehicleId), () => {});
   }
 
-  function handleMarkReminderDone(ruleId: string) {
-    if (!selectedVehicleId) return;
-    handle(() => markReminderDone(ruleId, selectedVehicleId), () => {});
-  }
+  const saveService: SaveService = async (input, files, rule) => {
+    if (!selectedVehicleId) throw Error();
+    setError(null);
+    if (rule) await markReminderDone(rule, selectedVehicleId, input, files);
+    else await createServiceRecord(selectedVehicleId, input, files);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    setToast(t("serviceQueued"));
+    toastTimer.current = setTimeout(() => setToast(null), 3000);
+  };
 
   function handleDeleteReminderRule(ruleId: string) {
     if (!selectedVehicleId) return;
@@ -1026,27 +1037,8 @@ export function App() {
                 distanceUnit={distanceUnit}
                 vehicleOdometerUnit={mergedVehicles.find((v) => v.id === selectedVehicleId)
                   ?.odometerUnit ?? "km"}
-                serviceDate={serviceDate}
-                onServiceDateChange={setServiceDate}
-                serviceDescription={serviceDescription}
-                onServiceDescriptionChange={setServiceDescription}
-                performedBy={servicePerformedBy}
-                onPerformedByChange={setServicePerformedBy}
-                onAddRecord={() =>
-                  handle(
-                    () =>
-                      createServiceRecord(selectedVehicleId, {
-                        serviceDate,
-                        description: serviceDescription,
-                        performedBy: servicePerformedBy ?? undefined,
-                      }),
-                    () => {
-                      setServiceDate("");
-                      setServiceDescription("");
-                      setServicePerformedBy(null);
-                    },
-                    t("serviceRecordAddedToast"),
-                  )}
+                rules={mergedReminderRules.filter((r) => !r.syncStatus)}
+                onAddRecord={saveService}
                 onUploadAttachment={handleUploadAttachment}
                 attachmentsByRecordId={attachmentsByRecordId}
                 onDismissDuplicate={handleDismissServiceDuplicate}
@@ -1186,7 +1178,9 @@ export function App() {
                     },
                     t("reminderAddedToast"),
                   )}
-                onMarkDone={handleMarkReminderDone}
+                key={selectedVehicleId}
+                currency={symbol}
+                onMarkDone={saveService}
                 onDeleteRule={handleDeleteReminderRule}
               />
             </LazyViewBoundary>

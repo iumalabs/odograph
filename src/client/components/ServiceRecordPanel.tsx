@@ -1,3 +1,6 @@
+import { attachmentDownloadUrl } from "../service-records";
+import { type SaveService, ServiceForm } from "./ServiceForm";
+import type { ReminderRule } from "../reminder-rules";
 import { useEffect, useState } from "react";
 import type { Attachment, ServiceRecord } from "../service-records";
 import type { WithSyncStatus } from "../offline/merge";
@@ -9,7 +12,7 @@ import {
   ServiceDueEstimateUnavailableError,
 } from "../service-due-estimate";
 import type { ServiceDueEstimate } from "../service-due-estimate";
-import { AddIcon, CameraIcon, ReceiptIcon, ServiceIcon, UploadIcon } from "../design/icons";
+import { CameraIcon, ReceiptIcon, ServiceIcon, UploadIcon } from "../design/icons";
 import { t } from "../i18n/strings";
 import { isCameraCapableDevice } from "../device-capabilities";
 
@@ -21,13 +24,8 @@ type ServiceRecordPanelProps = {
    * the create/edit form's odometer field always stays in vehicleOdometerUnit (research.md). */
   distanceUnit: DistanceUnit;
   vehicleOdometerUnit: DistanceUnit;
-  serviceDate: string;
-  onServiceDateChange: (value: string) => void;
-  serviceDescription: string;
-  onServiceDescriptionChange: (value: string) => void;
-  performedBy: "self" | "shop" | null;
-  onPerformedByChange: (value: "self" | "shop" | null) => void;
-  onAddRecord: () => void;
+  rules: ReminderRule[];
+  onAddRecord: SaveService;
   onUploadAttachment: (recordId: string, file: File) => Promise<void>;
   attachmentsByRecordId: Record<string, Attachment[]>;
   onDismissDuplicate: (recordId: string) => void;
@@ -89,12 +87,7 @@ export function ServiceRecordPanel(props: ServiceRecordPanelProps) {
     currencySymbol,
     distanceUnit,
     vehicleOdometerUnit,
-    serviceDate,
-    onServiceDateChange,
-    serviceDescription,
-    onServiceDescriptionChange,
-    performedBy,
-    onPerformedByChange,
+    rules,
     onAddRecord,
     onUploadAttachment,
     attachmentsByRecordId,
@@ -200,6 +193,13 @@ export function ServiceRecordPanel(props: ServiceRecordPanelProps) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <ServiceForm
+        key={vehicleId}
+        rules={rules}
+        currency={currencySymbol}
+        unit={vehicleOdometerUnit}
+        onSave={onAddRecord}
+      />
       {records.length === 0
         ? (
           <div
@@ -239,7 +239,13 @@ export function ServiceRecordPanel(props: ServiceRecordPanelProps) {
             }}
           >
             {records.map((record) => {
-              const attachments = attachmentsByRecordId[record.id] ?? [];
+              const attachments = Array.from(
+                new Map(
+                  [...(record.attachments ?? []), ...(attachmentsByRecordId[record.id] ?? [])].map(
+                    (file) => [file.id, file],
+                  ),
+                ).values(),
+              );
               const isEditing = editingId === record.id;
               return (
                 <div
@@ -337,7 +343,7 @@ export function ServiceRecordPanel(props: ServiceRecordPanelProps) {
                       </div>
                     )
                     : (
-                      <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+                      <div className="work-summary">
                         <span
                           style={{
                             font: "400 12.5px var(--font-mono)",
@@ -347,7 +353,7 @@ export function ServiceRecordPanel(props: ServiceRecordPanelProps) {
                         >
                           {record.serviceDate}
                         </span>
-                        <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ flex: "1 1 150px", minWidth: 0, overflowWrap: "anywhere" }}>
                           <div style={{ font: "500 13px var(--font-ui)" }}>
                             {record.description}
                           </div>
@@ -371,7 +377,7 @@ export function ServiceRecordPanel(props: ServiceRecordPanelProps) {
                                 vehicleOdometerUnit,
                                 distanceUnit,
                               ),
-                            )}
+                            )} {distanceUnit}
                           </span>
                         )}
                         {record.cost != null && (
@@ -491,23 +497,18 @@ export function ServiceRecordPanel(props: ServiceRecordPanelProps) {
                       >
                         {t("deleteRecord")}
                       </button>
-                      {attachments.map((attachment) => (
-                        <span
+                      {attachments.map((attachment, index) => (
+                        <a
                           key={attachment.id}
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: 5,
-                            font: "500 10.5px var(--font-mono)",
-                            border: "1px solid var(--line)",
-                            borderRadius: "var(--radius-sm)",
-                            padding: "4px 8px",
-                            color: "var(--dim)",
-                          }}
+                          href={attachmentDownloadUrl(record.id, attachment.id)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="work-receipt"
                         >
-                          <ReceiptIcon size={12} />
-                          {Math.round(attachment.size / 1024)}KB
-                        </span>
+                          <ReceiptIcon size={15} />
+                          {t("attachmentsLabel")} {index + 1} ·{" "}
+                          {Math.ceil(attachment.size / 1024)}KB
+                        </a>
                       ))}
                       <button
                         type="button"
@@ -642,79 +643,6 @@ export function ServiceRecordPanel(props: ServiceRecordPanelProps) {
           {t("serviceDueEstimateUnavailableError")}
         </span>
       )}
-
-      <div
-        style={{
-          border: "1px solid var(--line)",
-          background: "var(--panel)",
-          borderRadius: "var(--radius-lg)",
-          padding: "16px 18px",
-          display: "flex",
-          gap: 10,
-          flexWrap: "wrap",
-          alignItems: "flex-end",
-        }}
-      >
-        <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <span style={mono9}>{t("serviceDateLabel")}</span>
-          <input
-            type="date"
-            value={serviceDate}
-            onChange={(event) => onServiceDateChange(event.target.value)}
-            style={{
-              background: "var(--panel2)",
-              border: "1px solid var(--line)",
-              borderRadius: "var(--radius-md)",
-              padding: "11px 12px",
-              color: "var(--fg)",
-              font: "500 14px var(--font-mono)",
-              outline: "none",
-            }}
-          />
-        </label>
-        <label style={{ display: "flex", flexDirection: "column", gap: 6, flex: "1 1 200px" }}>
-          <span style={mono9}>{t("serviceDescriptionLabel")}</span>
-          <input
-            type="text"
-            value={serviceDescription}
-            onChange={(event) => onServiceDescriptionChange(event.target.value)}
-            style={{
-              background: "var(--panel2)",
-              border: "1px solid var(--line)",
-              borderRadius: "var(--radius-md)",
-              padding: "11px 12px",
-              color: "var(--fg)",
-              font: "500 13.5px var(--font-ui)",
-              outline: "none",
-              width: "100%",
-              boxSizing: "border-box",
-            }}
-          />
-        </label>
-        <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <span style={mono9}>{t("performedByLabel")}</span>
-          {performedBySelect(performedBy, onPerformedByChange)}
-        </label>
-        <button
-          type="button"
-          onClick={onAddRecord}
-          style={{
-            background: "var(--acc)",
-            color: "var(--on-acc)",
-            border: "1px solid var(--acc)",
-            borderRadius: "var(--radius-md)",
-            padding: "11px 14px",
-            font: "600 11.5px var(--font-ui)",
-            cursor: "pointer",
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 7,
-          }}
-        >
-          <AddIcon size={15} />
-          {t("addServiceRecord")}
-        </button>
-      </div>
     </div>
   );
 }
