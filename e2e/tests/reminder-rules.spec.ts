@@ -2,6 +2,7 @@ import { expect, test } from "../support/dev-session.ts";
 import {
   addFuelRecord,
   addReminderRule,
+  addServiceRecord,
   addVehicle,
   goToView,
   reminderForm,
@@ -115,6 +116,79 @@ test.describe("reminder rules — status computation (spec 011)", () => {
         exact: true,
       }),
     ).toBeVisible();
+  });
+
+  // Issue #351: the server computes the status from the newest odometer reading, so records that
+  // change that reading have to refresh it without a page reload.
+  test("a mileage reminder follows fuel and service records without a reload", async ({ authedPage: page }) => {
+    await addReminderRule(page, {
+      label: "Timing belt",
+      intervalDistance: "5000",
+      lastDoneOdometer: "10000",
+    });
+    const row = reminderRuleRow(page, "Timing belt");
+    const status = (
+      key: "reminderStatusNotEnoughData" | "reminderStatusOnTrack" | "reminderStatusOverdue",
+    ) => row.getByText(t(key), { exact: true });
+    await expect(status("reminderStatusNotEnoughData")).toBeVisible();
+
+    await goToView(page, "fuel");
+    await addFuelRecord(page, {
+      date: isoDaysAgo(1),
+      odometer: "12000",
+      volume: "10",
+      cost: "15",
+    });
+    await goToView(page, "reminders");
+    await expect(status("reminderStatusOnTrack")).toBeVisible();
+
+    await goToView(page, "service");
+    await addServiceRecord(page, {
+      date: isoDaysAgo(0),
+      description: "Inspection",
+      odometer: "16000",
+    });
+    await goToView(page, "reminders");
+    await expect(status("reminderStatusOverdue")).toBeVisible();
+
+    await goToView(page, "service");
+    await serviceRecordRow(page, "Inspection").getByRole("button", {
+      name: t("deleteRecord"),
+    }).click();
+    await goToView(page, "reminders");
+    await expect(status("reminderStatusOnTrack")).toBeVisible();
+  });
+
+  test("a reminder added while the statuses refresh is not dropped", async ({ authedPage: page }) => {
+    let release = () => {};
+    const added = new Promise<void>((resolve) => release = resolve);
+    let held = false;
+    await page.route("**/reminder-rules", async (route) => {
+      if (held || route.request().method() !== "GET") return route.fallback();
+      held = true;
+      const response = await route.fetch(); // a list from before the reminder exists
+      await added;
+      await route.fulfill({ response });
+    });
+    await goToView(page, "fuel");
+    await addFuelRecord(page, { date: isoDaysAgo(1), odometer: "16000", volume: "10", cost: "15" });
+    await expect.poll(() => held).toBe(true);
+
+    await goToView(page, "reminders");
+    await addReminderRule(page, {
+      label: "Timing belt",
+      intervalDistance: "5000",
+      lastDoneOdometer: "10000",
+    });
+    const row = reminderRuleRow(page, "Timing belt");
+    await expect(row.getByText(t("reminderStatusOverdue"), { exact: true })).toBeVisible();
+    const late = page.waitForResponse((res) =>
+      res.url().endsWith("/reminder-rules") && res.request().method() === "GET"
+    );
+    release();
+    await (await late).finished();
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    await expect(row).toBeVisible();
   });
 
   test("whichever comes first wins (FR-006): overdue by date beats on-track by mileage", async ({ authedPage }) => {

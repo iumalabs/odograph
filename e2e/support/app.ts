@@ -172,11 +172,12 @@ export function serviceForm(page: Page): Locator {
 
 export async function addServiceRecord(
   page: Page,
-  opts: { date: string; description: string },
+  opts: { date: string; description: string; odometer?: string },
 ): Promise<void> {
   const form = serviceForm(page);
   await form.getByLabel(t("serviceDateLabel")).fill(opts.date);
   await form.getByLabel(t("serviceDescriptionLabel")).fill(opts.description);
+  if (opts.odometer) await form.getByLabel(t("odometerLabel")).fill(opts.odometer);
   await submitAndWait(
     page,
     "/service-records",

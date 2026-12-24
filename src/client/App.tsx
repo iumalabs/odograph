@@ -436,14 +436,36 @@ export function App() {
     };
   }, [validSelectedVehicleId, distanceUnit, identity]);
 
+  // The server computes reminder statuses from the newest odometer reading, so the list is loaded
+  // again whenever a record can have changed that reading (issue #351). Only the newest request
+  // counts: an older answer may be missing a reminder that has synced since.
+  const reminderRevision = useRef(0);
+  function reloadReminderRules(vehicleId: string) {
+    const current = ++reminderRevision.current;
+    listReminderRules(vehicleId).then((rules) => {
+      if (current === reminderRevision.current) setReminderRules(rules);
+    }).catch(() => {
+      if (current === reminderRevision.current && !document.hidden && navigator.onLine) {
+        setError(t("genericError"));
+      }
+    });
+  }
+
   useEffect(() => {
     if (!validSelectedVehicleId || !identity) {
       setReminderRules([]);
       return;
     }
-    listReminderRules(validSelectedVehicleId).then(setReminderRules).catch(() =>
-      setError(t("genericError"))
-    );
+    // Telegram can add records while the app is in the background.
+    const resume = () => {
+      if (!document.hidden && navigator.onLine) reloadReminderRules(validSelectedVehicleId);
+    };
+    reloadReminderRules(validSelectedVehicleId);
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      reminderRevision.current++;
+      document.removeEventListener("visibilitychange", resume);
+    };
   }, [validSelectedVehicleId, identity]);
 
   useEffect(() => {
@@ -543,6 +565,11 @@ export function App() {
           (action.body as { stage?: unknown } | undefined)?.stage === "done"
         ) refreshServiceHistory(selectedVehicleId);
       }
+      if (
+        selectedVehicleId && action.vehicleId === selectedVehicleId &&
+        (action.entity === "serviceRecord" || action.entity === "fuelRecord" ||
+          action.entity === "reminderRule")
+      ) reloadReminderRules(selectedVehicleId);
     });
     return () => {
       active = false;
