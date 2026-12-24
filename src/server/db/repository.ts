@@ -3967,6 +3967,7 @@ export type TelegramLink = TenantContext & {
   zone: string;
   serviceEnabled: number;
   statsGrant: string | null;
+  historyGrant: string | null;
   reminderGrant: string | null;
   draft: string | null;
   version: string;
@@ -3977,6 +3978,7 @@ export function telegramStatus(db: D1Database, ctx: TenantContext, vehicleId: st
     `SELECT t.vehicle_id AS vehicleId,t.expires IS NULL AS linked,
     active.choice AS activeChoice, g.choice AS choice, g.vehicle_id IS NOT NULL AS allowed,
     CASE WHEN r.id IS NULL THEN 'off' WHEN r.address IS NULL THEN 'pending' ELSE 'active' END AS reminders,
+    g.history_grant IS NOT NULL AS historyEnabled,
     coalesce(g.stats_enabled,0) AS statsEnabled, coalesce(g.service_enabled,0) AS serviceEnabled
     FROM telegram_fuel t
     LEFT JOIN telegram_vehicles active ON active.user_id=t.user_id AND active.vehicle_id=t.vehicle_id
@@ -4143,10 +4145,128 @@ export async function setTelegramStats(
   return !!result.meta.changes;
 }
 
+export async function setTelegramHistory(
+  db: D1Database,
+  ctx: TenantContext,
+  vehicleId: string,
+  choice: string,
+  enabled: boolean,
+) {
+  const result = await db.prepare(`UPDATE telegram_vehicles SET history_grant=?
+    WHERE user_id=? AND vehicle_id=? AND choice=? AND (history_grant IS NULL)=?
+    AND EXISTS(SELECT 1 FROM vehicles WHERE id=? AND tenant_id=?)
+    AND EXISTS(SELECT 1 FROM telegram_fuel WHERE user_id=? AND expires IS NULL)`)
+    .bind(
+      enabled ? crypto.randomUUID() : null,
+      ctx.userId,
+      vehicleId,
+      choice,
+      +enabled,
+      vehicleId,
+      ctx.tenantId,
+      ctx.userId,
+    ).run();
+  return !!result.meta.changes;
+}
+
+export type HistoryEntry = {
+  id: string;
+  kind: "fuel" | "service";
+  updatedAt: string;
+  date: string;
+  volume: number | null;
+  cost: number | null;
+  odometer: number | null;
+  description: string | null;
+};
+
+export async function telegramHistory(
+  db: D1Database,
+  link: TelegramLink,
+  offset: number,
+  size: number,
+) {
+  if (!link.historyGrant) return [];
+  const rows = await db.prepare(`SELECT id,'fuel' AS kind,updated_at AS updatedAt,fuel_date AS date,
+    volume,cost,odometer_reading AS odometer,NULL AS description,created_at AS createdAt
+    FROM fuel_records WHERE tenant_id=? AND vehicle_id=? AND duplicate_of_id IS NULL
+    UNION ALL
+    SELECT id,'service',updated_at,service_date,NULL,cost,odometer_reading,description,created_at
+    FROM service_records WHERE tenant_id=? AND vehicle_id=? AND duplicate_of_id IS NULL AND ?=1
+    ORDER BY date DESC,createdAt DESC,id DESC,kind LIMIT ? OFFSET ?`)
+    .bind(
+      link.tenantId,
+      link.vehicleId,
+      link.tenantId,
+      link.vehicleId,
+      link.serviceEnabled,
+      size,
+      offset,
+    ).all<HistoryEntry>();
+  return rows.results;
+}
+
+export async function correctTelegramRecord(
+  db: D1Database,
+  link: TelegramLink,
+  entry: HistoryEntry,
+) {
+  if (!link.historyGrant) return false;
+  const service = entry.kind === "service";
+  const update = service
+    ? "UPDATE service_records SET service_date=?,description=?,odometer_reading=?,cost=?,updated_at=?"
+    : "UPDATE fuel_records SET fuel_date=?,volume=?,odometer_reading=?,cost=?,updated_at=?";
+  const now = new Date().toISOString();
+  const results = await db.batch([
+    db.prepare(
+      update +
+        ` WHERE id=? AND vehicle_id=? AND tenant_id=? AND updated_at=? AND duplicate_of_id IS NULL
+      AND EXISTS(SELECT 1 FROM telegram_fuel t JOIN telegram_vehicles g
+        ON g.user_id=t.user_id AND g.vehicle_id=t.vehicle_id
+        JOIN users u ON u.id=t.user_id JOIN vehicles v ON v.id=t.vehicle_id AND v.tenant_id=u.tenant_id
+        WHERE t.user_id=? AND t.vehicle_id=? AND t.version=? AND u.tenant_id=? AND v.odometer_unit=?
+        AND t.expires IS NULL AND t.draft_until>unixepoch() AND t.service_enabled>=?
+        AND g.history_grant=? AND g.history_grant=json_extract(t.draft,'$.correction.grant')
+        AND json_extract(t.draft,'$.kind')=? AND json_extract(t.draft,'$.correction.id')=?
+        AND json_extract(t.draft,'$.correction.updatedAt')=?)`,
+    )
+      .bind(
+        entry.date,
+        service ? entry.description : entry.volume,
+        entry.odometer,
+        entry.cost,
+        now,
+        entry.id,
+        link.vehicleId,
+        link.tenantId,
+        entry.updatedAt,
+        link.userId,
+        link.vehicleId,
+        link.version,
+        link.tenantId,
+        link.unit,
+        +service,
+        link.historyGrant,
+        entry.kind,
+        entry.id,
+        entry.updatedAt,
+      ),
+    // changes() is scoped to the immediately preceding UPDATE in this D1 batch.
+    // A conflicting web edit must leave the draft available for cancellation.
+    db.prepare(`UPDATE telegram_fuel SET draft=NULL,draft_until=NULL,version=?
+      WHERE user_id=? AND version=? AND changes()=1`).bind(
+      crypto.randomUUID(),
+      link.userId,
+      link.version,
+    ),
+  ]);
+  return !!results[0]?.meta.changes;
+}
+
 export function telegramLink(db: D1Database, chat: string) {
   return db.prepare(`SELECT t.user_id AS userId,u.tenant_id AS tenantId,t.vehicle_id AS vehicleId,
     v.name,v.odometer_unit AS unit,t.currency,t.zone,t.version,t.service_enabled AS serviceEnabled,
-    r.id AS reminderGrant,
+    r.id AS reminderGrant,g.history_grant AS historyGrant,
     CASE WHEN g.stats_enabled=1 THEN g.choice END AS statsGrant,
     CASE WHEN t.draft_until>unixepoch() THEN t.draft END AS draft
     FROM telegram_fuel t JOIN users u ON t.user_id=u.id
@@ -4167,9 +4287,13 @@ export async function setTelegramDraft(
     `UPDATE telegram_fuel SET draft=?,version=?,draft_until=unixepoch()+1800,
     photos=CASE WHEN photo_window<=unixepoch() THEN ? ELSE photos+? END,
     photo_window=CASE WHEN photo_window<=unixepoch() THEN unixepoch()+600 ELSE photo_window END
-    WHERE user_id=? AND version=? AND (photos<6 OR photo_window<=unixepoch() OR ?=0)`,
+    WHERE user_id=? AND version=?
+    AND (json_extract(?,'$.correction.grant') IS NULL OR EXISTS (
+      SELECT 1 FROM telegram_vehicles g WHERE g.user_id=telegram_fuel.user_id AND g.vehicle_id=telegram_fuel.vehicle_id
+      AND g.history_grant=json_extract(?,'$.correction.grant')))
+    AND (photos<6 OR photo_window<=unixepoch() OR ?=0)`,
   )
-    .bind(draft, version, +photo, +photo, link.userId, link.version, +photo).run();
+    .bind(draft, version, +photo, +photo, link.userId, link.version, draft, draft, +photo).run();
   return r.meta.changes ? version : null;
 }
 
@@ -4179,6 +4303,7 @@ const telegramSaveGuard = `WHERE EXISTS (
   JOIN vehicles v ON v.id=t.vehicle_id AND v.tenant_id=u.tenant_id
   WHERE t.user_id=? AND t.vehicle_id=? AND t.version=? AND u.tenant_id=? AND v.odometer_unit=?
   AND t.expires IS NULL AND t.draft IS NOT NULL AND t.draft_until>unixepoch()
+  AND json_extract(t.draft,'$.correction') IS NULL
   AND COALESCE(json_extract(t.draft,'$.kind'),'fuel')=? AND t.service_enabled>=?
   AND (json_extract(t.draft,'$.completion') IS NULL OR EXISTS (
     SELECT 1 FROM telegram_reminders r JOIN reminder_rules q ON q.vehicle_id=r.vehicle_id

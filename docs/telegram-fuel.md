@@ -44,6 +44,22 @@ Review and save to the service journal. Finish or cancel the current draft befor
 fuel and service. **Disable service entries** discards a pending service draft and leaves fuel
 logging available. The same photo limits and draft expiry apply to both operations.
 
+## Correct a saved record
+
+In **Fuel**, choose **Allow history and edits** for the linked vehicle. This lets the private chat
+view and change past fill-ups, including entries made on the web. **Allow service entries** also
+needs to be on to include service records. History starts off independently of statistics.
+
+Select the vehicle with `/vehicles` and tap **📒 History** or send `/history`. Pages show five
+entries, newest first, skipping flagged duplicates. Tap the numbered pencil button, select a field
+and enter its corrected value. Review and tap **Save changes**, or use `/cancel` to discard. Changes
+affect the original record. Photos, station, notes, performer and reminder schedules stay unchanged.
+Use the web app for those fields. If someone edited the record meanwhile, cancel and reopen the
+history to review the new values.
+
+**Revoke history and edits** clears an open correction for this vehicle. Messages already in
+Telegram remain in chat.
+
 ## Check vehicle statistics
 
 In **Fuel**, choose **Allow expense access** for each linked vehicle you want to check. Select one

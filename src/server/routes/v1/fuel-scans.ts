@@ -17,6 +17,7 @@ import {
   readFuelScan,
   reserveFuelPhoto,
   type ScanValues,
+  setTelegramHistory,
   setTelegramReminders,
   setTelegramService,
   setTelegramStats,
@@ -73,9 +74,11 @@ fuelScans.post("/vehicle/:id/pair", tenantContext, rateLimitBySession, async (c)
     return c.body(null, ok ? 204 : 409);
   }
   if (
-    body?.action === "stats" && typeof body.enabled === "boolean" && typeof body.choice === "string"
+    (body?.action === "stats" || body?.action === "history") && typeof body.enabled === "boolean" &&
+    typeof body.choice === "string"
   ) {
-    const ok = await setTelegramStats(db, ctx, vehicle, body.choice, body.enabled);
+    const setAccess = body.action === "stats" ? setTelegramStats : setTelegramHistory;
+    const ok = await setAccess(db, ctx, vehicle, body.choice, body.enabled);
     return c.body(null, ok ? 204 : 409);
   }
   if (

@@ -113,6 +113,7 @@ test("share and revoke an additional vehicle without disconnecting the active ch
 test("request maintenance alerts, confirm in chat and turn them off from Fuel", async ({ authedPage: page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await addVehicle(page, { name: "Outback" });
+  let historyEnabled = 0;
   let statsEnabled = 0;
   let reminders = "off";
   await page.route("**/api/v1/fuel-scans/vehicle/**", (route) => {
@@ -128,12 +129,18 @@ test("request maintenance alerts, confirm in chat and turn them off from Fuel", 
             allowed: 1,
             choice: "abcde",
             statsEnabled,
+            historyEnabled,
             reminders,
           },
         },
       });
     }
     const data = req.postDataJSON();
+    if (data.action === "history") {
+      expect(data.choice).toBe("abcde");
+      historyEnabled = +data.enabled;
+      return route.fulfill({ status: 204 });
+    }
     if (data.action === "stats") {
       expect(data.choice).toBe("abcde");
       statsEnabled = +data.enabled;
@@ -146,6 +153,10 @@ test("request maintenance alerts, confirm in chat and turn them off from Fuel", 
   });
   await page.getByRole("button", { name: t("quickFuel"), exact: true }).click();
   await page.getByRole("button", { name: t("pairStatsOn") }).click();
+  await page.getByRole("button", { name: t("pairHistoryOn") }).click();
+  await expect(page.getByText(t("pairHistoryActive"))).toBeVisible();
+  await page.getByRole("button", { name: t("pairHistoryOff") }).click();
+  await expect(page.getByText(t("pairHistoryActive"))).toHaveCount(0);
   await expect(page.getByText(t("pairStatsActive"))).toBeVisible();
   await page.getByRole("button", { name: t("pairRemindersOn") }).click();
   await expect(page.getByText(t("pairRemindersPending"))).toBeVisible();
