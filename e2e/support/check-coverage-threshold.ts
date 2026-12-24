@@ -30,12 +30,15 @@
  * (support/webauthn.ts, tests/passkey.spec.ts) covering real registration,
  * login, and add-credential flows.
  *
- * THRESHOLD sits a few points under the measured baseline (~47-50%, it
- * moves run to run and as the app grows — see #3 above) as safety margin
- * against normal noise, not because that's some target. Raise it as real
- * coverage improves; never lower it to make a failing run pass.
+ * THRESHOLD sits a few points under the measured baseline (78.7%) as a
+ * safety margin against normal noise, not because that's some target. Raise
+ * it as real coverage improves; never lower it to make a failing run pass.
+ *
+ * It was 42 until issue #343. The old figure counted every function once per
+ * test, so it was an average over tests, not the share of functions called
+ * at least once.
  */
-const THRESHOLD = 42;
+const THRESHOLD = 75;
 
 const summaryPath = `${process.cwd()}/coverage/coverage-summary.json`;
 const summary = JSON.parse(await Deno.readTextFile(summaryPath)) as { overallPct: number };

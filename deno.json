@@ -51,6 +51,7 @@
   "tasks": {
     "dev": "vite dev",
     "build": "vite build",
+    "preview": "vite preview",
     "build:preview": "WRANGLER_ENV=preview vite build",
     "build:production": "WRANGLER_ENV=production vite build",
     "typecheck": "tsc --build --force",

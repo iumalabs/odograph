@@ -1,14 +1,13 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// Overridable so a dev machine (or a sandboxed environment) that already has
-// something else bound to the project's usual 5173 can point tests
-// elsewhere without editing this file.
-const PORT = Number(process.env.E2E_PORT) || 5173;
+// Not the dev server's 5173: a running `deno task dev` must never be reused as the target.
+// Overridable for machines where this port is already taken.
+const PORT = Number(process.env.E2E_PORT) || 4173;
 const BASE_URL = `http://localhost:${PORT}`;
 
 export default defineConfig({
   testDir: "./tests",
-  // The target under test is one local `vite dev` process backed by one
+  // The target under test is one local `vite preview` process backed by one
   // Miniflare-simulated D1/KV/R2 instance — not a real deployed Worker's
   // stateless, horizontally-scaled request handling. Concurrent test
   // sessions hitting that single simulated backend at once produced
@@ -17,17 +16,14 @@ export default defineConfig({
   // particular target, which local dev tooling doesn't parallelize well.
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
-  // Same single-dev-server caveat as above. One retry has been enough for
+  // Same single-local-server caveat as above. One retry has been enough for
   // every genuine flake seen against this target (dropped clicks, a
-  // dev-server hiccup on reload, etc.).
+  // server hiccup on reload, etc.).
   retries: 1,
   workers: 1,
-  // The dev server occasionally stalls every request, static files included, for 2 to 6 seconds
-  // (measured with plain fetches, no app code involved). The default 5s is shorter than that.
-  expect: { timeout: 15_000 },
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
 
-  // Absorbs the dev server's cold-first-request tax before any real test's
+  // Absorbs the local server's cold-first-request tax before any real test's
   // fixed assertion window has to pay for it — see the doc comment in
   // warm-up-dev-server.ts (issue #89).
   globalSetup: "./support/warm-up-dev-server.ts",
@@ -40,6 +36,9 @@ export default defineConfig({
 
   use: {
     baseURL: BASE_URL,
+    // The built app registers a service worker. Its caching would carry over between page loads,
+    // and it is not what these tests check.
+    serviceWorkers: "block",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
@@ -48,24 +47,20 @@ export default defineConfig({
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
   ],
 
-  // Boots the real Worker + client via the root project's own Deno task —
-  // e2e tests run against the same `vite dev` stack a developer uses
-  // locally, not a mocked server. ENVIRONMENT stays "development" (the
-  // wrangler.toml default), which is what keeps /api/v1/_dev/session
-  // reachable for auth bootstrap (see support/dev-session.ts).
+  // Builds the app and serves it with the real Worker, instead of using the dev server. The dev
+  // server sends about 70 unbundled modules per page load and sometimes stalls every request for
+  // several seconds, which made tests flaky (issue #343).
+  //
+  // ENVIRONMENT stays "development" (the wrangler.toml default), which is what keeps
+  // /api/v1/_dev/session reachable for auth bootstrap (see support/dev-session.ts).
   webServer: {
-    // Goes through the root project's own `deno task dev` — never a bare
-    // `deno run -A npm:vite` — so it resolves the exact Vite version pinned
-    // in the root deno.json. A bare npm: specifier outside that task's
-    // resolution context silently pulls whatever is latest on the npm
-    // registry instead of the pin, which surfaced as broken click handling
-    // during this suite's own development (a completely different, far
-    // newer major Vite/Rolldown build) and cost real time to diagnose.
-    command: `deno task dev --port ${PORT}`,
+    // Goes through the root project's own tasks, so it uses the Vite version pinned in the root
+    // deno.json. A bare `npm:vite` specifier pulls the latest release instead.
+    // Source maps are only needed for coverage (see support/coverage.ts).
+    command: `deno task build --sourcemap && deno task preview --port ${PORT} --strictPort`,
     cwd: "..",
-    // The Cloudflare Vite plugin traces every local request by default. The dev server proxies
-    // each unbundled client module (about 70 per page load) through the Worker, so that adds
-    // about 50ms per module and 5s per page load. Nothing here reads those traces.
+    // The Cloudflare Vite plugin traces every local request by default. Nothing here reads those
+    // traces.
     env: { X_LOCAL_OBSERVABILITY: "false" },
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,
