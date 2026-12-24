@@ -22,6 +22,7 @@ type SignInCardProps = {
   googleSignInUrl: string;
   cloudflareSignInUrl: string;
   error: string | null;
+  changesWaiting: boolean;
 };
 
 const inputStyle: CSSProperties = {
@@ -95,6 +96,7 @@ export function SignInCard(props: SignInCardProps) {
     googleSignInUrl,
     cloudflareSignInUrl,
     error,
+    changesWaiting,
   } = props;
 
   const oidcProviderLabel = oidcProvider === "cloudflare"
@@ -103,6 +105,7 @@ export function SignInCard(props: SignInCardProps) {
 
   return (
     <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 12 }}>
+      {changesWaiting && <Banner kind="info">{t("changesWaitingForSignIn")}</Banner>}
       {magicLinkOutcome === "ok" && <Banner kind="info">{t("magicLinkOkBanner")}</Banner>}
       {magicLinkOutcome === "error" && <Banner kind="error">{t("magicLinkErrorBanner")}</Banner>}
       {magicLinkOutcome === "linked" && <Banner kind="info">{t("magicLinkLinkedBanner")}</Banner>}

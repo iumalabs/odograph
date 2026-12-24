@@ -901,6 +901,7 @@ export function App() {
         googleSignInUrl={GOOGLE_SIGN_IN_URL}
         cloudflareSignInUrl={CLOUDFLARE_SIGN_IN_URL}
         error={error}
+        changesWaiting={queueSnapshot.waitingForSignIn}
       />
     );
   }
