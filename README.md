@@ -50,6 +50,9 @@ into the web form once without linking. To log repairs and maintenance in chat, 
 service entries** in Fuel and send `/service`. For either kind of record, choose **Save with
 photos** to keep the pictures alongside the entry.
 
+To save insurance, inspection and other papers from chat, enable **Allow documents** and send
+[`/document`](docs/telegram-fuel.md#save-a-document) before the photos or PDF.
+
 To correct a saved fill-up or service entry, enable **Allow history and edits** and send
 [`/history`](docs/telegram-fuel.md#correct-a-saved-record).
 

@@ -1,4 +1,4 @@
-# Telegram fuel and service logging
+# Telegram fuel, service and document logging
 
 ## Save fill-ups in chat
 
@@ -43,6 +43,26 @@ starting the service draft to read the total and odometer.
 Review and save to the service journal. Finish or cancel the current draft before switching between
 fuel and service. **Disable service entries** discards a pending service draft and leaves fuel
 logging available. The same photo limits and draft expiry apply to both operations.
+
+## Save a document
+
+Save insurance, registration, inspection, warranty and other papers with their expiry dates. In
+**Fuel**, choose **Allow documents** for the linked vehicle. This is off by default for each
+vehicle.
+
+1. Send `/document` or tap **📄 Document**. Finish or cancel any other draft first.
+2. Choose the type, then enter the expiry date as YYYY-MM-DD or tap **No expiry date**.
+3. Send photos or PDF files, up to six in total. The title starts as the type name. Tap **Title** or
+   **Notes** to edit them.
+4. Check the details and save with or without the files, or send `/cancel`.
+
+The document appears in Odograph under the active vehicle. With an expiry date it gets the usual
+email and push reminders. View, edit or delete documents in the web app.
+
+Send `/document` before the files. Without a document draft, a photo starts a fill-up and goes to
+Workers AI. If a document draft times out, the bot asks what to do before processing another file.
+
+**Revoke document access** discards an open document draft. Saved documents stay.
 
 ## Correct a saved record
 
@@ -137,7 +157,7 @@ fields and save. Keep the single-use link private. This mode grants no permissio
 1. Create a dedicated bot using BotFather. Use separate bots in preview and production. Set the
    Worker secrets `TELEGRAM_BOT_NAME` (username without @), `TELEGRAM_BOT_TOKEN` and
    `TELEGRAM_WEBHOOK_SECRET` (an independent random value, for example 32 random bytes in hex).
-2. Apply migrations through 0028 and release via the [deployment workflow](deployment.md). The
+2. Apply migrations through 0031 and release via the [deployment workflow](deployment.md). The
    preview and production configurations include the AI binding. The local development configuration
    leaves AI disconnected. Without the binding or bot settings, the import controls stay hidden.
 3. Register the public HTTPS endpoint with
@@ -163,18 +183,22 @@ if (!(await response.json()).ok) throw Error("Webhook registration failed")
 4. Verify the complete flow with a test vehicle and two known readings. Confirm that the draft
    cannot create a record until the user confirms. Existing message-only webhooks need no changes.
    For local checks run
-   `deno task test tests/server/fuel-scans.test.ts tests/server/telegram-service.test.ts tests/server/telegram-vehicles.test.ts tests/server/telegram-reminders.test.ts`
+   `deno task test tests/server/fuel-scans.test.ts tests/server/telegram-service.test.ts tests/server/telegram-vehicles.test.ts tests/server/telegram-reminders.test.ts tests/server/telegram-documents.test.ts`
    and, from e2e, `deno task test telegram-scan.spec.ts`. These checks use simulated external
    responses.
 
 ## Data handling
 
-Telegram receives the originals. The Worker sends Telegram JPEGs up to 4 MiB to
+Telegram receives the originals. The Worker sends fuel and service photos (JPEG up to 4 MiB) to
 [Workers AI Llama 4 Scout](https://developers.cloudflare.com/workers-ai/models/llama-4-scout-17b-16e-instruct/).
 Inference can incur charges. A linked draft holds temporary Telegram file IDs in D1. Only **Save
 with photos** downloads the JPEGs again for private R2 storage. The Worker checks the file signature
 and size and strips EXIF before upload. D1 tracks pending object keys so the daily job can clean up
 interrupted uploads after one hour. One-time web imports never retain photos.
+
+Files in a document draft are never sent to Workers AI. PDF files can be up to 10 MB. The Worker
+checks their signature and stores them unchanged. The other storage and cleanup rules above apply to
+them too.
 
 D1 stores the pairing challenge and code temporarily, a hash of the chat ID, user and vehicle
 references, display preferences, rate counters and temporary draft values. Confirmed links persist

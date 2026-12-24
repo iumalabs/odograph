@@ -9,6 +9,7 @@ type Pairing = {
   serviceEnabled?: number;
   statsEnabled?: number;
   historyEnabled?: number;
+  documentsEnabled?: number;
   allowed?: number;
   activeChoice?: string;
   choice?: string;
@@ -100,7 +101,8 @@ export function TelegramScan(
       | "vehicle"
       | "reminders"
       | "stats"
-      | "history",
+      | "history"
+      | "documents",
   ) {
     setBusy(true);
     setInvalid(false);
@@ -119,6 +121,8 @@ export function TelegramScan(
             ? { action, pin }
             : action === "history"
             ? { action, choice: pairing?.choice, enabled: !pairing?.historyEnabled }
+            : action === "documents"
+            ? { action, choice: pairing?.choice, enabled: !pairing?.documentsEnabled }
             : action === "stats"
             ? { action, choice: pairing?.choice, enabled: !pairing?.statsEnabled }
             : action === "reminders"
@@ -175,6 +179,7 @@ export function TelegramScan(
           {canManage && pairing.reminders === "active" && <div>{t("pairRemindersActive")}</div>}
           {canManage && !!pairing.statsEnabled && <div>{t("pairStatsActive")}</div>}
           {canManage && !!pairing.historyEnabled && <div>{t("pairHistoryActive")}</div>}
+          {canManage && !!pairing.documentsEnabled && <div>{t("pairDocumentsActive")}</div>}
           {invalid && <div role="alert">{t("pairInvalid")}</div>}
         </div>
         {other && !!pairing.linked && (
@@ -211,6 +216,15 @@ export function TelegramScan(
             onClick={() => pair("history")}
           >
             {t(pairing.historyEnabled ? "pairHistoryOff" : "pairHistoryOn")}
+          </button>
+        )}
+        {canManage && pairing.choice && pairing.documentsEnabled !== undefined && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => pair("documents")}
+          >
+            {t(pairing.documentsEnabled ? "pairDocumentsOff" : "pairDocumentsOn")}
           </button>
         )}
         {canManage && pairing.choice && pairing.reminders && (
