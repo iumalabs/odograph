@@ -22,8 +22,7 @@ export type EnqueueInput = {
 
 export type SyncEvent =
   | { type: "synced"; action: PendingAction; responseBody: unknown }
-  | { type: "needsReauth" }
-  | { type: "reauthResolved" };
+  | { type: "needsReauth" };
 
 export type QueueSnapshot = {
   actions: PendingAction[];
@@ -36,12 +35,18 @@ export type QueueSnapshot = {
 // order is always a subsequence of a correctly-maintained total order).
 const TRANSIENT_RETRY_DELAY_MS = 3000;
 
+// The store is shared by every account that uses this browser, so memory only ever holds the
+// signed-in user's actions (issue #348). Null while signed out: nothing is shown or sent.
+let ownerId: string | null = null;
+// Users whose account was deleted here. A request still in flight must not write their action back.
+const erasedOwners = new Set<string>();
+let loading: Promise<void> = Promise.resolve();
 let actions: PendingAction[] = [];
 let online = isOnline();
 let needsReauth = false;
 let nextSequence = 1;
 let draining = false;
-let hydrated = false;
+let started = false;
 
 // useSyncExternalStore requires getSnapshot() to return a referentially stable value between
 // notifications — a fresh object literal on every call makes React treat every render as "the
@@ -75,17 +80,10 @@ export function getSnapshot(): QueueSnapshot {
   return cachedSnapshot;
 }
 
-/** Loads the persisted queue and resumes draining if online — call once at app startup. */
-export async function init(): Promise<void> {
-  if (hydrated) return;
-  hydrated = true;
-
-  const persisted = await getAllPendingActionsInOrder();
-  // Anything still "syncing" from a previous session was interrupted mid-flight (tab closed,
-  // device lost power) — safe to retry, never lost or double-applied (FR-008).
-  actions = persisted.map((a) => (a.status === "syncing" ? { ...a, status: "pending" } : a));
-  nextSequence =
-    actions.reduce((max, a) => Math.max(max, a.sequence + (a.receipts?.length ?? 0)), 0) + 1;
+/** Follows the network state — call once at app startup. Loading waits for `setQueueOwner`. */
+export function init(): void {
+  if (started) return;
+  started = true;
   online = isOnline();
   notify();
 
@@ -94,11 +92,68 @@ export async function init(): Promise<void> {
     notify();
     if (isNowOnline) void drain();
   });
+}
 
+/**
+ * Switches the queue to the signed-in user, or to nobody (null) on sign-out. Loads that user's
+ * persisted actions and resumes draining, which is also how a queue paused on a 401 continues after
+ * signing back in. Other users' actions stay stored for when they return.
+ */
+export function setQueueOwner(next: string | null): Promise<void> {
+  if (next === ownerId) return loading;
+  ownerId = next;
+  actions = [];
+  if (next) needsReauth = false;
+  notify();
+  loading = next ? load(next) : Promise.resolve();
+  return loading;
+}
+
+async function load(owner: string): Promise<void> {
+  const persisted = await getAllPendingActionsInOrder();
+  const own: PendingAction[] = [];
+  for (const stored of persisted) {
+    // Actions queued before owners were recorded go to the first user who signs in. Their author
+    // is unknown, and dropping them could lose real changes.
+    if (stored.ownerId && stored.ownerId !== owner) continue;
+    // Anything still "syncing" from a previous session was interrupted mid-flight (tab closed,
+    // device lost power) — safe to retry, never lost or double-applied (FR-008).
+    const action: PendingAction = {
+      ...stored,
+      ownerId: owner,
+      status: stored.status === "syncing" ? "pending" : stored.status,
+    };
+    if (!stored.ownerId) await persist(action);
+    own.push(action);
+  }
+  if (ownerId !== owner) return;
+
+  actions = own;
+  nextSequence =
+    actions.reduce((max, a) => Math.max(max, a.sequence + (a.receipts?.length ?? 0)), 0) + 1;
+  notify();
   if (online) void drain();
 }
 
+/** Signs the queue out and removes a deleted account's actions from this browser. */
+export async function eraseQueue(owner: string): Promise<void> {
+  erasedOwners.add(owner);
+  if (ownerId === owner) await setQueueOwner(null);
+  for (const action of await getAllPendingActionsInOrder()) {
+    if (action.ownerId === owner) await deletePendingAction(action.id);
+  }
+}
+
+async function persist(action: PendingAction): Promise<void> {
+  if (!erasedOwners.has(action.ownerId)) await putPendingAction(action);
+}
+
 export async function enqueue(input: EnqueueInput): Promise<PendingAction> {
+  const owner = ownerId;
+  if (!owner) throw new Error("cannot queue a change while signed out");
+  // A sequence number is only correct once the user's stored actions are known.
+  await loading;
+
   const id = crypto.randomUUID();
   // For a create, the same id doubles as the new resource's own id (FR-007) — assigned before it
   // ever reaches the server, so a further offline edit/delete of this same record can still be
@@ -109,6 +164,7 @@ export async function enqueue(input: EnqueueInput): Promise<PendingAction> {
 
   const action: PendingAction = {
     id,
+    ownerId: owner,
     sequence: nextSequence,
     ...(input.files?.length
       ? { receipts: input.files.map((file) => ({ id: crypto.randomUUID(), file })) }
@@ -126,8 +182,8 @@ export async function enqueue(input: EnqueueInput): Promise<PendingAction> {
   };
 
   nextSequence += 1 + (action.receipts?.length ?? 0);
-  await putPendingAction(action);
-  actions = [...actions, action];
+  await persist(action);
+  if (ownerId === owner) actions = [...actions, action];
   notify();
   void drain();
   return action;
@@ -141,7 +197,7 @@ async function setStatus(action: PendingAction, status: PendingAction["status"])
   const updated: PendingAction = { ...action, status };
   actions = actions.map((a) => (a.id === action.id ? updated : a));
   notify();
-  await putPendingAction(updated);
+  await persist(updated);
 }
 
 /**
@@ -150,6 +206,9 @@ async function setStatus(action: PendingAction, status: PendingAction["status"])
  * failure/5xx are transient — retry the same action after a delay, never surfaced as a rejection
  * (FR-010); any other 4xx is a genuine rejection (FR-009) — marked and the loop moves on to the
  * next action, not blocked by one rejection (SC-003).
+ *
+ * The user can change while a request is in flight. The result is then still stored for the
+ * action's own user, but nothing about it reaches the screen of the new one.
  */
 async function drain(): Promise<void> {
   if (draining) return;
@@ -161,6 +220,10 @@ async function drain(): Promise<void> {
       if (!next) return;
 
       await setStatus(next, "syncing");
+      if (next.ownerId !== ownerId) {
+        await persist({ ...next, status: "pending" });
+        continue;
+      }
 
       let response: Response;
       try {
@@ -170,6 +233,8 @@ async function drain(): Promise<void> {
           headers: {
             "Content-Type": upload?.type || "application/json",
             "Idempotency-Key": next.id,
+            // The session cookie can change in another tab. The server refuses a mismatch with 401.
+            "X-Queue-Owner": next.ownerId,
           },
           body: upload ?? (next.method === "DELETE" ? undefined : JSON.stringify(next.body)),
         });
@@ -194,7 +259,7 @@ async function drain(): Promise<void> {
               status: "rejected",
               rejectReason: "missing_service_record",
             };
-            await putPendingAction(rejected);
+            await persist(rejected);
             actions = actions.map((a) => a.id === next.id ? rejected : a);
             notify();
             continue;
@@ -202,6 +267,7 @@ async function drain(): Promise<void> {
           for (const { id, file } of next.receipts) {
             uploads.push({
               id,
+              ownerId: next.ownerId,
               sequence: next.sequence + uploads.length + 1,
               entity: "serviceAttachment",
               actionType: "create",
@@ -219,12 +285,13 @@ async function drain(): Promise<void> {
         } else await deletePendingAction(next.id);
         actions = actions.flatMap((a) => a.id === next.id ? uploads : [a]);
         notify();
-        emitSync({ type: "synced", action: next, responseBody });
+        if (next.ownerId === ownerId) emitSync({ type: "synced", action: next, responseBody });
         continue;
       }
 
       if (response.status === 401) {
         await setStatus(next, "pending");
+        if (next.ownerId !== ownerId) continue;
         needsReauth = true;
         notify();
         emitSync({ type: "needsReauth" });
@@ -246,21 +313,12 @@ async function drain(): Promise<void> {
       const rejected: PendingAction = { ...next, status: "rejected", rejectReason };
       actions = actions.map((a) => (a.id === next.id ? rejected : a));
       notify();
-      await putPendingAction(rejected);
+      await persist(rejected);
       continue;
     }
   } finally {
     draining = false;
   }
-}
-
-/** Call once re-authentication completes — resumes draining (research.md). */
-export function resolveReauth(): void {
-  if (!needsReauth) return;
-  needsReauth = false;
-  notify();
-  emitSync({ type: "reauthResolved" });
-  if (isOnline()) void drain();
 }
 
 /** Removes a rejected action the user has acknowledged (spec 021 User Story 2). */
@@ -284,6 +342,6 @@ export async function retryRejected(id: string): Promise<void> {
   const retried: PendingAction = { ...action, status: "pending", rejectReason: null };
   actions = actions.map((a) => (a.id === id ? retried : a));
   notify();
-  await putPendingAction(retried);
+  await persist(retried);
   void drain();
 }

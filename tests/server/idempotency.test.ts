@@ -884,3 +884,37 @@ it("DELETE /vehicle-photos/:id: a repeated key returns the cached 204, not a sec
   const second = await deleteVehiclePhotoReq(cookie, photo.id, key);
   expect(second.status).toBe(204);
 });
+
+describe("queue owner check (issue #348)", () => {
+  function createAs(cookie: string, owner?: string): Promise<Response> {
+    return SELF.fetch("https://example.com/api/v1/vehicles", {
+      method: "POST",
+      headers: {
+        Cookie: cookie,
+        "Content-Type": "application/json",
+        "Idempotency-Key": "owner-check",
+        ...(owner ? { "X-Queue-Owner": owner } : {}),
+      },
+      body: JSON.stringify({ name: "Owned", odometerUnit: "km" }),
+    });
+  }
+
+  it("refuses a queued write when another account is signed in, and stores nothing", async () => {
+    const a = await createSession();
+    const b = await createSession();
+
+    const refused = await createAs(b.cookie, a.userId);
+    expect(refused.status).toBe(401);
+    expect(await refused.json()).toEqual({ error: "account_changed" });
+    const list = (await (await listVehiclesReq(b.cookie)).json()) as { vehicles: Vehicle[] };
+    expect(list.vehicles).toEqual([]);
+
+    // The refusal is not remembered, so the same key works for the right account.
+    expect((await createAs(a.cookie, a.userId)).status).toBe(201);
+  });
+
+  it("accepts writes without the header", async () => {
+    const { cookie } = await createSession();
+    expect((await createAs(cookie)).status).toBe(201);
+  });
+});

@@ -13,6 +13,8 @@ export type PendingActionStatus = "pending" | "syncing" | "rejected";
 /** One queued write (data-model.md). Persisted verbatim in IndexedDB via db.ts. */
 export type PendingAction = {
   id: string;
+  /** The user who made the change. Only that user can see it or sync it (issue #348). */
+  ownerId: string;
   sequence: number;
   entity: PendingActionEntity;
   actionType: PendingActionType;
