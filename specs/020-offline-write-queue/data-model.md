@@ -12,7 +12,7 @@ sent).
 | `idempotency_key` | `TEXT NOT NULL` | The client-generated UUID from the queued action. |
 | `method` | `TEXT NOT NULL` | HTTP method of the original request (`POST`/`PATCH`/`DELETE`) — a defensive check: the same key replayed against a *different* method/path is a client bug, not a legitimate replay, and should not blindly return a mismatched stored response. |
 | `path` | `TEXT NOT NULL` | Request path of the original request, same defensive purpose as `method`. |
-| `status_code` | `INTEGER NOT NULL` | The original response's HTTP status. |
+| `status_code` | `INTEGER NOT NULL` | The original response's HTTP status. Only successful responses are stored, so a rejected action can be retried with the same key (issue #349). |
 | `response_body` | `TEXT NOT NULL` | The original response body, stored as JSON text, replayed byte-for-byte on a repeat. |
 | `created_at` | `TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))` | |
 

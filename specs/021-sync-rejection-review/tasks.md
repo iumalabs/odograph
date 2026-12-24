@@ -90,7 +90,7 @@ scratch.
       generating a new one would reopen the double-application risk idempotency exists to prevent),
       persists it, and triggers a drain attempt
 - [X] T013 [US3] Extend `SyncReviewScreen.tsx`: a "Retry" button per row calling `retryRejected(id)`
-- [ ] T014 [US3] Live-verify (quickstart.md steps 6-7): retrying a rejection whose underlying problem
+- [x] T014 [US3] Live-verify (quickstart.md steps 6-7): retrying a rejection whose underlying problem
       is resolved succeeds and clears from the screen; retrying one that isn't resolved is rejected
       again and shows a current (not stale) reason
 

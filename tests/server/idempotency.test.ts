@@ -1,4 +1,4 @@
-import { SELF } from "cloudflare:test";
+import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 
 // D1 storage in @cloudflare/vitest-pool-workers is isolated per test *file*, not per `it()` — each
@@ -485,20 +485,30 @@ describe("idempotency — replay returns the stored response without re-executin
     expect(second.status).toBe(204);
   });
 
-  it("a 400 (invalid request) is stored and replayed, not silently re-validated", async () => {
-    const { cookie } = await createSession();
+  it("a rejected write is evaluated again with the same key, then replayed once it succeeds (issue #349)", async () => {
+    const { cookie, tenantId } = await createSession();
     const key = crypto.randomUUID();
 
-    const first = await createVehicleReq(cookie, { name: "", odometerUnit: "km" }, key);
-    expect(first.status).toBe(400);
+    expect((await createVehicleReq(cookie, { name: "", odometerUnit: "km" }, key)).status)
+      .toBe(400);
 
-    const second = await createVehicleReq(cookie, { name: "", odometerUnit: "km" }, key);
-    expect(second.status).toBe(400);
-    expect(await second.text()).toBe(await first.clone().text());
+    // Rejections stored before this change must not block a retry either.
+    await env.DB.prepare(
+      `INSERT OR REPLACE INTO write_operations
+         (tenant_id, idempotency_key, method, path, status_code, response_body)
+       VALUES (?, ?, 'POST', '/api/v1/vehicles', 400, '{"error":"invalid_request"}')`,
+    ).bind(tenantId, key).run();
 
-    const list = await listVehiclesReq(cookie);
-    const { vehicles } = (await list.json()) as { vehicles: Vehicle[] };
-    expect(vehicles.length).toBe(0);
+    const retried = await createVehicleReq(cookie, { name: "Now valid", odometerUnit: "km" }, key);
+    expect(retried.status).toBe(201);
+    const created = await retried.text();
+
+    const replayed = await createVehicleReq(cookie, { name: "Again", odometerUnit: "km" }, key);
+    expect(replayed.status).toBe(201);
+    expect(await replayed.text()).toBe(created);
+
+    const { vehicles } = (await (await listVehiclesReq(cookie)).json()) as { vehicles: Vehicle[] };
+    expect(vehicles.map((v) => v.name)).toEqual(["Now valid"]);
   });
 });
 
