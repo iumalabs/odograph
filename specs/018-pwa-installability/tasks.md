@@ -78,16 +78,16 @@ has no reason to ship a deliberately no-op one only to add caching later).
 correctly — assets serve from cache, navigations never do, and an update rolls out on the next
 reload.
 
-- [ ] T009 [US2] Live-verify (quickstart.md steps 5-6): confirm DevTools → Application → Cache
+- [x] T009 [US2] Live-verify (quickstart.md steps 5-6): confirm DevTools → Application → Cache
       Storage contains the precached JS/CSS/icon files and does **not** contain `index.html` or any
       navigation entry; with network throttling set to "Offline," confirm the JS/CSS/icons still
       load from the precache while the page navigation itself fails (expected — a genuine offline
       cold start is explicitly out of scope per spec.md's Assumptions)
-- [ ] T010 [US2] Live-verify (quickstart.md step 7): with the network back online, confirm the page
+- [x] T010 [US2] Live-verify (quickstart.md step 7): with the network back online, confirm the page
       loads normally and its `Content-Security-Policy` response header carries a fresh nonce on
       every reload — never a value repeated from a prior load (FR-005/SC-005, the constraint this
       entire feature exists to protect)
-- [ ] T011 [US2] Live-verify (quickstart.md step 8): deploy a trivial change (e.g. a comment) to a
+- [x] T011 [US2] Live-verify (quickstart.md step 8): deploy a trivial change (e.g. a comment) to a
       preview environment, reload the already-installed app, and confirm the new service worker
       version activates on that reload without needing to close and reopen the app first (FR-006,
       the `skipWaiting`/`clientsClaim` decision from research.md)
@@ -102,7 +102,7 @@ not just designed.
 
 - [X] T012 Run `deno task check` (fmt, lint, typecheck, full test suite, repository-boundary guard)
       and fix any failures across all files touched by this feature
-- [ ] T013 Confirm the app still works normally in an ordinary browser tab with no install/service
+- [x] T013 Confirm the app still works normally in an ordinary browser tab with no install/service
       worker activity at all (a browser/private-window context where
       `"serviceWorker" in
       navigator` is false, or service workers are disabled) —

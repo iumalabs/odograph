@@ -37,7 +37,7 @@ service record with correctly-blank unknown fields, never duplicated on retry.
 
 - [X] MDS-003 Run `deno task check` (fmt, lint, typecheck, test, build, repository-boundary guard)
       and fix any failures across all files touched by this feature.
-- [ ] MDS-004 Walk through quickstart.md's three scenarios plus the regression check against
+- [x] MDS-004 Walk through quickstart.md's three scenarios plus the regression check against
       `deno task dev`.
 
 ## Dependencies

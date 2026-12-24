@@ -55,7 +55,7 @@ at-a-glance signal when something's there.
 - [X] T008 [US1] Wire `src/client/App.tsx`: new `"review"` view branch rendering
       `SyncReviewScreen` with the current queue snapshot; pass the navigation handler through to
       `SyncStatusIndicator`
-- [ ] T009 [US1] Live-verify (quickstart.md steps 1-4): a rejection is discoverable at a glance and
+- [x] T009 [US1] Live-verify (quickstart.md steps 1-4): a rejection is discoverable at a glance and
       reachable in one click; rejections from a non-selected vehicle still show up; the empty state
       reads clearly when nothing is rejected
 
@@ -72,7 +72,7 @@ review screen.
 - [X] T010 [US2] Extend `SyncReviewScreen.tsx`: a "Discard" button per row calling
       `discardRejected(id)` (already exported from `offline/queue.ts` since spec 020, unused until
       now)
-- [ ] T011 [US2] Live-verify (quickstart.md step 5): discarding removes the item from the screen and
+- [x] T011 [US2] Live-verify (quickstart.md step 5): discarding removes the item from the screen and
       leaves its target record exactly as it was before the rejected attempt
 
 **Checkpoint**: A rejection can now be permanently resolved, not just seen (SC-002 partial).
@@ -103,9 +103,9 @@ pending, or retried and rejected again (SC-002/SC-004 complete).
 
 - [X] T015 Run `deno task check` (fmt, lint, typecheck, full test suite, repository-boundary guard)
       and fix any failures across all files touched by this feature
-- [ ] T016 [P] Live-verify (quickstart.md step 8): discard and retry both work while offline (discard
+- [x] T016 [P] Live-verify (quickstart.md step 8): discard and retry both work while offline (discard
       immediately; retry marks pending and waits for reconnection like any other queued action)
-- [ ] T017 [P] Regression check: #20's existing per-record pending/rejected badges (Garage and the
+- [x] T017 [P] Regression check: #20's existing per-record pending/rejected badges (Garage and the
       three record panels) still work unchanged alongside the new global review screen
 
 ## Dependencies

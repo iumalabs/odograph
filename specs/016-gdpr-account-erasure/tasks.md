@@ -103,7 +103,7 @@ and in the real UI a person would actually use.
 
 - [X] T008 Run `deno task check` (fmt, lint, typecheck, full test suite, repository-boundary guard)
       and fix any failures across all files touched by this feature
-- [ ] T009 Walk through quickstart.md end-to-end against `deno task dev`: seed a realistic account
+- [x] T009 Walk through quickstart.md end-to-end against `deno task dev`: seed a realistic account
       (vehicle, service/fuel records with attachments, a reminder rule, an outstanding unconsumed
       magic-link token), confirm the deletion flow blocks an incomplete confirmation attempt,
       complete deletion, confirm the app reflects a signed-out state immediately, confirm the

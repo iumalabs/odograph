@@ -149,7 +149,7 @@ threat model depends on is accurate and live.
       is refused identically to a token that was never issued (FR-011/SC-006)
 - [X] T015 Run `deno task check` (fmt, lint, typecheck, full test suite, repository-boundary guard)
       and fix any failures across all files touched by this feature
-- [ ] T016 Walk through quickstart.md end-to-end against `deno task dev`: create a read-write token,
+- [x] T016 Walk through quickstart.md end-to-end against `deno task dev`: create a read-write token,
       use it for a real read and write, create a read-only token and confirm its write is blocked,
       confirm neither token can manage tokens or delete the account, revoke a token and confirm it's
       immediately dead, delete the account and confirm every token is gone
