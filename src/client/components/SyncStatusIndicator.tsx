@@ -18,21 +18,13 @@ const badgeStyle = {
 } as const;
 
 /**
- * At-a-glance offline/pending/rejected/reauth indicator (spec 020 FR-003/FR-012). The rejected
- * badge doubles as the entry point into the full review screen (spec 021 FR-007/FR-008) when
+ * At-a-glance offline/pending/rejected indicator (spec 020 FR-003/FR-012). SignInCard tells a
+ * signed-out user about waiting changes (FR-011). The rejected badge doubles as the entry point into the full review screen (spec 021 FR-007/FR-008) when
  * `onOpenReview` is supplied.
  */
 export function SyncStatusIndicator({ snapshot, onOpenReview }: SyncStatusIndicatorProps) {
   const pendingCount = snapshot.actions.filter((a) => a.status !== "rejected").length;
   const rejectedCount = snapshot.actions.filter((a) => a.status === "rejected").length;
-
-  if (snapshot.needsReauth) {
-    return (
-      <span style={{ ...badgeStyle, color: "var(--warn)", borderColor: "var(--warn)" }}>
-        {t("syncNeedsReauthLabel")}
-      </span>
-    );
-  }
 
   if (!snapshot.online) {
     return (

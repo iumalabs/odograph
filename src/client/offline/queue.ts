@@ -27,7 +27,8 @@ export type SyncEvent =
 export type QueueSnapshot = {
   actions: PendingAction[];
   online: boolean;
-  needsReauth: boolean;
+  /** Nobody is signed in and this browser still holds changes to send (FR-011, issue #350). */
+  waitingForSignIn: boolean;
 };
 
 // Single-flight, strictly sequence-ordered drain (research.md: ordering is a byproduct of never
@@ -36,14 +37,16 @@ export type QueueSnapshot = {
 const TRANSIENT_RETRY_DELAY_MS = 3000;
 
 // The store is shared by every account that uses this browser, so memory only ever holds the
-// signed-in user's actions (issue #348). Null while signed out: nothing is shown or sent.
-let ownerId: string | null = null;
+// signed-in user's actions (issue #348). Null while signed out: nothing is shown or sent. Undefined
+// until the first setQueueOwner().
+let ownerId: string | null | undefined;
 // Users whose account was deleted here. A request still in flight must not write their action back.
 const erasedOwners = new Set<string>();
 let loading: Promise<void> = Promise.resolve();
 let actions: PendingAction[] = [];
 let online = isOnline();
 let needsReauth = false;
+let waitingForSignIn = false;
 let nextSequence = 1;
 let draining = false;
 let started = false;
@@ -52,13 +55,13 @@ let started = false;
 // notifications — a fresh object literal on every call makes React treat every render as "the
 // store changed," which can spin into an infinite re-render loop. `notify()` is the single point
 // that mutates this cache, exactly when (and only when) the underlying state actually changed.
-let cachedSnapshot: QueueSnapshot = { actions, online, needsReauth };
+let cachedSnapshot: QueueSnapshot = { actions, online, waitingForSignIn };
 
 const listeners = new Set<() => void>();
 const syncListeners = new Set<(event: SyncEvent) => void>();
 
 function notify(): void {
-  cachedSnapshot = { actions, online, needsReauth };
+  cachedSnapshot = { actions, online, waitingForSignIn };
   for (const listener of listeners) listener();
 }
 
@@ -103,10 +106,20 @@ export function setQueueOwner(next: string | null): Promise<void> {
   if (next === ownerId) return loading;
   ownerId = next;
   actions = [];
+  waitingForSignIn = false;
   if (next) needsReauth = false;
   notify();
-  loading = next ? load(next) : Promise.resolve();
+  loading = next ? load(next) : checkWaiting();
   return loading;
+}
+
+/** Only says that something is waiting. Whose changes they are stays hidden while signed out. */
+async function checkWaiting(): Promise<void> {
+  // Without storage nothing can be waiting, and a visitor should not see an error for it.
+  const persisted = await getAllPendingActionsInOrder().catch(() => []);
+  if (ownerId !== null) return;
+  waitingForSignIn = persisted.some((a) => a.status !== "rejected" && !erasedOwners.has(a.ownerId));
+  notify();
 }
 
 async function load(owner: string): Promise<void> {
@@ -142,6 +155,7 @@ export async function eraseQueue(owner: string): Promise<void> {
   for (const action of await getAllPendingActionsInOrder()) {
     if (action.ownerId === owner) await deletePendingAction(action.id);
   }
+  if (ownerId === null) await checkWaiting();
 }
 
 async function persist(action: PendingAction): Promise<void> {
@@ -318,6 +332,8 @@ async function drain(): Promise<void> {
     }
   } finally {
     draining = false;
+    // The last request can finish after the user signed out.
+    if (ownerId === null) void checkWaiting();
   }
 }
 

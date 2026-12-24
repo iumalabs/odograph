@@ -26,6 +26,7 @@ type LandingPageProps = {
   googleSignInUrl: string;
   cloudflareSignInUrl: string;
   error: string | null;
+  changesWaiting: boolean;
 };
 
 const SIGN_IN_SECTION_ID = "sign-in";

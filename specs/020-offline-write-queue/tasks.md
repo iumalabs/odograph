@@ -148,7 +148,7 @@ prompt instead of looking like a wave of individual rejections.
       and any *other* pending actions queued alongside it still sync normally
 - [x] T028 [US3] Live-verify (quickstart.md step 6): a backlog of 30+ queued actions completes in
       full once reconnected despite hitting the app's 30-requests/60s rate limit partway through
-- [ ] T029 [US3] Live-verify (quickstart.md step 7): an expired session with a pending action queued
+- [x] T029 [US3] Live-verify (quickstart.md step 7): an expired session with a pending action queued
       shows the distinct "sign in again" state, not an individually-rejected action
 
 **Checkpoint**: SC-004 and SC-005 are confirmed live. Every functional requirement in spec.md now has

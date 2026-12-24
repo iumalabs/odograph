@@ -350,7 +350,8 @@ const en = {
   pendingSyncCountLabel: "{count} pending",
   rejectedSyncLabel: "Rejected",
   rejectedSyncCountLabel: "{count} need attention",
-  syncNeedsReauthLabel: "Sign in again to sync",
+  changesWaitingForSignIn:
+    "Changes saved in this browser are not synced yet. Sign in to the same account to sync them.",
   syncReviewNavLabel: "REVIEW",
   syncReviewHeading: "Sync issues",
   syncReviewEmpty: "Nothing needs attention right now.",
@@ -728,7 +729,8 @@ const ru = {
   pendingSyncCountLabel: "{count} в ожидании",
   rejectedSyncLabel: "Отклонено",
   rejectedSyncCountLabel: "{count} требуют внимания",
-  syncNeedsReauthLabel: "Войдите снова, чтобы синхронизировать",
+  changesWaitingForSignIn:
+    "В этом браузере есть несинхронизированные изменения. Войдите в тот же аккаунт, чтобы их отправить.",
   syncReviewNavLabel: "ПРОВЕРКА",
   syncReviewHeading: "Проблемы синхронизации",
   syncReviewEmpty: "Сейчас ничего не требует внимания.",

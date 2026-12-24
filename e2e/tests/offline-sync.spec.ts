@@ -136,6 +136,17 @@ async function signOut(page: Page): Promise<void> {
   await page.getByLabel(t("emailLabel")).waitFor();
 }
 
+async function deleteAccount(page: Page): Promise<void> {
+  await goToAccount(page);
+  await page.getByRole("button", { name: t("deleteAccountToggle") }).click();
+  await page.getByLabel(
+    t("deleteAccountConfirmPrompt", { phrase: "DELETE MY ACCOUNT" }),
+    { exact: false },
+  ).fill("DELETE MY ACCOUNT");
+  await page.getByRole("button", { name: t("deleteAccountConfirmButton"), exact: true }).click();
+  await page.getByLabel(t("emailLabel")).waitFor();
+}
+
 // Issue #348: the queue is stored per browser, so every action has to stay with its own account.
 test.describe("offline queue ownership", () => {
   test("a queued write waits for its own account instead of syncing to the next one", async ({ authedPage: page }) => {
@@ -215,14 +226,7 @@ test.describe("offline queue ownership", () => {
     await rejectFirstVehicleCreate(page);
     await addVehicle(page, { name: "Erased" });
     await expect.poll(() => storedActions(page)).toHaveLength(1);
-    await goToAccount(page);
-    await page.getByRole("button", { name: t("deleteAccountToggle") }).click();
-    await page.getByLabel(
-      t("deleteAccountConfirmPrompt", { phrase: "DELETE MY ACCOUNT" }),
-      { exact: false },
-    ).fill("DELETE MY ACCOUNT");
-    await page.getByRole("button", { name: t("deleteAccountConfirmButton"), exact: true }).click();
-    await page.getByLabel(t("emailLabel")).waitFor();
+    await deleteAccount(page);
     await expect.poll(() => storedActions(page)).toEqual([]);
   });
 
@@ -234,5 +238,65 @@ test.describe("offline queue ownership", () => {
     await page.context().setOffline(false);
     await page.goto("/app");
     await expect.poll(() => serverVehicleNames(page)).toEqual(["Queued before update"]);
+  });
+});
+
+// Issue #350 (spec 020 FR-011): being signed out must not look like the changes are lost.
+test.describe("changes waiting for a sign-in", () => {
+  test("a session that expires during sync says that changes are waiting", async ({ authedPage: page }) => {
+    const context = page.context();
+    await context.setOffline(true);
+    await queueVehicle(page, "Waiting Car");
+    const cookies = await context.cookies();
+    await context.clearCookies();
+    await context.setOffline(false);
+    const notice = page.getByText(t("changesWaitingForSignIn"));
+    await expect(notice).toBeVisible();
+
+    // Still there when the app is opened again without a session.
+    await page.goto("/app");
+    await expect(notice).toBeVisible();
+
+    await context.addCookies(cookies);
+    await page.goto("/app");
+    await expect.poll(() => serverVehicleNames(page)).toEqual(["Waiting Car"]);
+    await expect.poll(() => storedActions(page)).toEqual([]);
+    await signOut(page);
+    await expect(notice).toHaveCount(0);
+  });
+
+  test("signing out with unsynced changes says that they are waiting", async ({ authedPage: page }) => {
+    await page.route(
+      "**/api/v1/vehicles",
+      (route) =>
+        route.request().method() === "POST"
+          ? route.fulfill({ status: 503, body: "" })
+          : route.fallback(),
+    );
+    await queueVehicle(page, "Waiting Car");
+    await signOut(page);
+    await expect(page.getByText(t("changesWaitingForSignIn"))).toBeVisible();
+  });
+
+  test("a deleted account and a rejected change leave no such message", async ({ authedPage: page }) => {
+    await rejectFirstVehicleCreate(page);
+    await addVehicle(page, { name: "Refused" });
+    await expect(page.locator("nav").getByText("1", { exact: true })).toBeVisible();
+    await signOut(page);
+    await expect(page.getByText(t("changesWaitingForSignIn"))).toHaveCount(0);
+
+    await bootstrapDevSession(page.context());
+    await page.goto("/app");
+    await page.route(
+      "**/api/v1/vehicles",
+      (route) =>
+        route.request().method() === "POST"
+          ? route.fulfill({ status: 503, body: "" })
+          : route.fallback(),
+    );
+    await queueVehicle(page, "Erased");
+    await deleteAccount(page);
+    await expect.poll(() => storedActions(page)).toHaveLength(1); // only the other account's
+    await expect(page.getByText(t("changesWaitingForSignIn"))).toHaveCount(0);
   });
 });
