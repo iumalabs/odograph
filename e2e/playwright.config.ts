@@ -19,14 +19,12 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   // Same single-dev-server caveat as above. One retry has been enough for
   // every genuine flake seen against this target (dropped clicks, a
-  // dev-server hiccup on reload, etc.) — the one category that reliably
-  // needed more (a Miniflare-alpha proxy crash on large-body POSTs that
-  // don't return 2xx, which can leave the shared webServer process
-  // degraded for the rest of the job, so more retries against the same
-  // process don't help) is skipped on CI at the two tests that trigger it
-  // instead of tuned around here — see issue #89.
+  // dev-server hiccup on reload, etc.).
   retries: 1,
   workers: 1,
+  // The dev server occasionally stalls every request, static files included, for 2 to 6 seconds
+  // (measured with plain fetches, no app code involved). The default 5s is shorter than that.
+  expect: { timeout: 15_000 },
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
 
   // Absorbs the dev server's cold-first-request tax before any real test's
@@ -65,6 +63,10 @@ export default defineConfig({
     // newer major Vite/Rolldown build) and cost real time to diagnose.
     command: `deno task dev --port ${PORT}`,
     cwd: "..",
+    // The Cloudflare Vite plugin traces every local request by default. The dev server proxies
+    // each unbundled client module (about 70 per page load) through the Worker, so that adds
+    // about 50ms per module and 5s per page load. Nothing here reads those traces.
+    env: { X_LOCAL_OBSERVABILITY: "false" },
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
