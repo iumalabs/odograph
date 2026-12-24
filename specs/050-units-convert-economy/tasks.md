@@ -63,7 +63,7 @@ in both directions, produces correctly-converted (not naively-rescaled) economy 
       cases for `GET /fuel-records`'s per-record `fuelEconomy` (depends on T002, T005).
 - [X] T015 [US1] Extend `tests/server/fuel-preview.test.ts` with a `?unit=mi` case for `economy`
       (depends on T004, T007).
-- [ ] T016 [US1] Run quickstart.md's manual verification against `deno task dev` (both the API
+- [x] T016 [US1] Run quickstart.md's manual verification against `deno task dev` (both the API
       calls and, if the dev server can be exercised in a browser, the four display sites) (depends
       on T001-T015).
 

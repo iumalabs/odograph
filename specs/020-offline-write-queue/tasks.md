@@ -98,7 +98,7 @@ locally right away, shows as pending, and syncs automatically once connectivity 
       is `"pending"`
 - [X] T019 [US1] Create `src/client/components/SyncStatusIndicator.tsx` (pending count only for
       now) and mount it in `AppShell`/`App.tsx`
-- [ ] T020 [US1] Live-verify (quickstart.md steps 1-2): offline-created service and fuel records
+- [x] T020 [US1] Live-verify (quickstart.md steps 1-2): offline-created service and fuel records
       appear immediately marked pending; reconnecting syncs both automatically with no manual step,
       and the pending marker clears
 
@@ -113,10 +113,10 @@ works end to end for the happy path (SC-001). This is the MVP.
 (IndexedDB persistence + single global FIFO drain) actually hold across a restart and an interrupted
 sync — no new implementation, only verification, same precedent as specs/018's User Story 2.
 
-- [ ] T021 [US2] Live-verify (quickstart.md step 3): offline create-then-edit-then-delete sequence
+- [x] T021 [US2] Live-verify (quickstart.md step 3): offline create-then-edit-then-delete sequence
       for the same vehicle survives a page reload while still offline (all three still pending, same
       order), and applies correctly once reconnected
-- [ ] T022 [US2] Live-verify (quickstart.md step 4): toggling offline/online mid-drain doesn't
+- [x] T022 [US2] Live-verify (quickstart.md step 4): toggling offline/online mid-drain doesn't
       duplicate or skip any queued action
 
 **Checkpoint**: SC-002 and SC-003 are confirmed live, not just designed — T010's interrupted-request
@@ -143,10 +143,10 @@ prompt instead of looking like a wave of individual rejections.
 - [X] T026 [US3] Extend `SyncStatusIndicator.tsx` (T019): add a rejected count, an offline-state
       display (FR-003), and a distinct "sign in again to sync" state when the queue is paused on a
       401 (T023)
-- [ ] T027 [US3] Live-verify (quickstart.md step 5): a queued edit whose target record was deleted
+- [x] T027 [US3] Live-verify (quickstart.md step 5): a queued edit whose target record was deleted
       elsewhere before it synced is shown rejected (not silently dropped, not shown as succeeded),
       and any *other* pending actions queued alongside it still sync normally
-- [ ] T028 [US3] Live-verify (quickstart.md step 6): a backlog of 30+ queued actions completes in
+- [x] T028 [US3] Live-verify (quickstart.md step 6): a backlog of 30+ queued actions completes in
       full once reconnected despite hitting the app's 30-requests/60s rate limit partway through
 - [ ] T029 [US3] Live-verify (quickstart.md step 7): an expired session with a pending action queued
       shows the distinct "sign in again" state, not an individually-rejected action
@@ -161,11 +161,11 @@ working, verified behavior behind it.
 - [X] T030 Run `deno task check` (fmt, lint, typecheck, full test suite including T006's new
       idempotency tests, repository-boundary guard) and fix any failures across all files touched by
       this feature
-- [ ] T031 [P] Live-verify (quickstart.md step 8): the at-a-glance indicator (FR-003/FR-012) shows
+- [x] T031 [P] Live-verify (quickstart.md step 8): the at-a-glance indicator (FR-003/FR-012) shows
       both offline state and pending/rejected count without needing to open any per-record detail
-- [ ] T032 [P] Live-verify (quickstart.md step 9): attachment upload (issue #19) is unaffected by
+- [x] T032 [P] Live-verify (quickstart.md step 9): attachment upload (issue #19) is unaffected by
       this feature and still requires being online
-- [ ] T033 [P] Regression check: mutations behave identically, with no added perceptible delay, when
+- [x] T033 [P] Regression check: mutations behave identically, with no added perceptible delay, when
       the device is online the whole time — routing every mutation through the queue must not turn a
       normal online save into a visibly slower one
 

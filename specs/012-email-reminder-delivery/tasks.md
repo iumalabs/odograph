@@ -215,7 +215,7 @@ same account and confirm the next sweep does notify.
       `last_notified_severity` column.
 - [X] T018 Run `deno task check` (fmt, lint, typecheck, full test suite, repository-boundary guard)
       and fix any failures across all files touched by this feature.
-- [ ] T019 Walk through quickstart.md end-to-end: apply the migration locally, confirm the column
+- [x] T019 Walk through quickstart.md end-to-end: apply the migration locally, confirm the column
       exists via `PRAGMA table_info`, and confirm via direct D1 query that a manually-driven
       `evaluateAllReminders` run updates `last_notified_severity` as expected.
 
