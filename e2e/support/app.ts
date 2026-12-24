@@ -52,13 +52,7 @@ export async function addVehicle(
   if (opts.odometerUnit) {
     await form.getByLabel(t("vehicleOdometerUnitLabel")).selectOption(opts.odometerUnit);
   }
-  // Known bug (github.com/maksimyugai/odograph/issues/178): a blank Year field sends
-  // `year: null`, which the server's create-vehicle validator rejects as `invalid_request` — the
-  // offline write queue then silently marks the create "rejected" while the UI has already
-  // optimistically rendered the vehicle as if it existed, so every later request against it
-  // 404s. None of these tests are *about* the Year field, so default to a valid one to route
-  // around the bug; pass `year: ""` explicitly (as the dedicated regression test in
-  // vehicles.spec.ts does) to exercise the bug itself.
+  // Year is optional. Pass `year: ""` to leave it blank.
   await form.getByLabel(t("vehicleYearLabel")).fill(opts.year ?? "2020");
   await submitAndWait(
     page,
@@ -147,6 +141,29 @@ export async function goToView(page: Page, view: AppView): Promise<void> {
   if (heading) {
     await page.getByText(t(heading), { exact: true }).first().waitFor();
   }
+}
+
+/** Account is reached from the header's account menu, not from the nav rail (specs/058). */
+export async function goToAccount(page: Page): Promise<void> {
+  const header = page.locator("header");
+  // The trigger has no accessible name when the profile has no email, so locate it by position.
+  await header.getByRole("button").last().click();
+  await header.getByText(t("accountMenuLabel"), { exact: true }).click();
+  await page.getByText(t("accountCredentialsHeading"), { exact: true }).waitFor();
+}
+
+/** Makes the server reject the first vehicle create with a 400, then behave normally. */
+export async function rejectFirstVehicleCreate(page: Page): Promise<void> {
+  let rejected = false;
+  await page.route("**/api/v1/vehicles", async (route) => {
+    if (route.request().method() !== "POST" || rejected) return route.continue();
+    rejected = true;
+    await route.fulfill({
+      status: 400,
+      contentType: "application/json",
+      body: JSON.stringify({ error: "invalid_request" }),
+    });
+  });
 }
 
 export function serviceForm(page: Page): Locator {

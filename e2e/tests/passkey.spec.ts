@@ -1,5 +1,5 @@
 import { expect, test } from "../support/dev-session.ts";
-import { t } from "../support/app.ts";
+import { goToAccount, t } from "../support/app.ts";
 import { addVirtualAuthenticator } from "../support/webauthn.ts";
 
 // A real WebAuthn ceremony (CDP virtual authenticator round-trip + the server's own
@@ -56,12 +56,14 @@ test.describe("passkey authentication (spec 002) — real WebAuthn ceremonies", 
     await page.getByRole("button", { name: t("signUpWithPasskey") }).click();
     await expect(page.getByText(t("vehiclesHeading"))).toBeVisible(CEREMONY_TIMEOUT);
 
+    await goToAccount(page);
+    const passkeyCount = page.getByText(t("accountPasskeyCountLabel"), { exact: true })
+      .locator("..");
+    await expect(passkeyCount).toHaveText(`${t("accountPasskeyCountLabel")}1`);
+
     await page.getByRole("button", { name: t("addAnotherPasskey") }).click();
-    // No dedicated success banner for this action (App.tsx's handler is a no-op success
-    // callback) — the observable, business-relevant outcome is that it doesn't surface the
-    // generic error banner, i.e. the ceremony + server verification actually succeeded.
-    await expect(page.getByRole("alert").filter({ hasText: t("genericError") })).toHaveCount(
-      0,
+    await expect(passkeyCount).toHaveText(
+      `${t("accountPasskeyCountLabel")}2`,
       CEREMONY_TIMEOUT,
     );
 
