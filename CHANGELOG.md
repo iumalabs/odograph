@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.23.0](https://github.com/iumalabs/odograph/compare/v1.22.0...v1.23.0) (2026-12-24)
+
+
+### Features
+
+* **telegram:** review and correct fuel and service history in chat ([#330](https://github.com/iumalabs/odograph/issues/330)) ([9a28b60](https://github.com/iumalabs/odograph/commit/9a28b608294f3d4cb339cff91954051ded57bba3))
+* **telegram:** save vehicle documents with photos and PDF files in chat ([#347](https://github.com/iumalabs/odograph/issues/347)) ([95b6c93](https://github.com/iumalabs/odograph/commit/95b6c9308102779709e671d6ce2c112a0424a216))
+* **web:** log service and recalculate maintenance reminders in one step ([#332](https://github.com/iumalabs/odograph/issues/332)) ([e0e48f7](https://github.com/iumalabs/odograph/commit/e0e48f73200b80d0b68f6b3d14216e9d6eadd352))
+
+
+### Bug Fixes
+
+* **offline:** keep queued changes with the account that made them ([#353](https://github.com/iumalabs/odograph/issues/353)) ([1a20feb](https://github.com/iumalabs/odograph/commit/1a20feba90728cf7cac52e1230ba5a719e4e9015))
+* **offline:** say that changes are waiting for a sign-in ([#356](https://github.com/iumalabs/odograph/issues/356)) ([3dfa3d3](https://github.com/iumalabs/odograph/commit/3dfa3d3e5fb9c4008ad1ab429d21a63a8169e3b0))
+* **reminders:** refresh mileage statuses after records change ([#355](https://github.com/iumalabs/odograph/issues/355)) ([4a9087c](https://github.com/iumalabs/odograph/commit/4a9087ccc65936c78f022dcd05ea5a2b70cb7ca1))
+* **sync:** let a rejected change be retried once its cause is gone ([#354](https://github.com/iumalabs/odograph/issues/354)) ([93bbfcc](https://github.com/iumalabs/odograph/commit/93bbfccb235c7827faa0e66bd17b6f564b10d6d0))
+
 ## [1.22.0](https://github.com/iumalabs/odograph/compare/v1.21.0...v1.22.0) (2026-12-22)
 
 
