@@ -1,20 +1,30 @@
 import {
   abandonedTelegramUploads,
   forgetTelegramUploads,
-  type FuelRecordInput,
   saveTelegramRecord,
-  type ServiceRecordInput,
   stageTelegramUpload,
   type TelegramLink,
+  type TelegramRecordInput,
   type TelegramUpload,
 } from "../db/repository";
 import { attachmentKey, deleteAttachments, putAttachment } from "./storage";
 import { stripJpegExif } from "./strip-exif";
-import { detectFileType } from "./validate";
+import { contentTypeFor, detectFileType, MAX_ATTACHMENT_BYTES } from "./validate";
 
 export const MAX_TELEGRAM_PHOTOS = 6;
-const limit = 4 * 1024 * 1024;
+const MAX_JPEG_BYTES = 4 * 1024 * 1024;
+
 export async function telegramJpeg(token: string, fileId: string) {
+  return stripJpegExif(await telegramFile(token, fileId, "jpeg"));
+}
+
+export function telegramPdf(token: string, fileId: string) {
+  return telegramFile(token, fileId, "pdf");
+}
+
+async function telegramFile(token: string, fileId: string, type: "jpeg" | "pdf") {
+  const limit = type === "pdf" ? MAX_ATTACHMENT_BYTES : MAX_JPEG_BYTES;
+  const path = type === "pdf" ? /^documents\/\w[\w.-]*$/ : /^photos\/[\w-]+\.jpg$/i;
   const meta = await fetch(
     `https://api.telegram.org/bot${token}/getFile?file_id=${encodeURIComponent(fileId)}`,
   );
@@ -23,8 +33,8 @@ export async function telegramJpeg(token: string, fileId: string) {
   if (
     !result || !Number.isSafeInteger(result.file_size) || result.file_size < 3 ||
     result.file_size > limit ||
-    !/^photos\/[\w-]+\.jpg$/i.test(result.file_path)
-  ) throw Error("Invalid Telegram photo");
+    !path.test(result.file_path)
+  ) throw Error("Invalid Telegram file");
   const response = await fetch(`https://api.telegram.org/file/bot${token}/${result.file_path}`);
   if (!response.ok || !response.body) throw Error("Telegram download failed");
   const bytes = new Uint8Array(result.file_size);
@@ -35,13 +45,13 @@ export async function telegramJpeg(token: string, fileId: string) {
     if (done) break;
     if (offset + value.length > bytes.length) {
       await reader.cancel();
-      throw Error("Photo exceeds announced size");
+      throw Error("File exceeds announced size");
     }
     bytes.set(value, offset);
     offset += value.length;
   }
-  if (offset !== bytes.length || detectFileType(bytes) !== "jpeg") throw Error("Invalid JPEG");
-  return stripJpegExif(bytes);
+  if (offset !== bytes.length || detectFileType(bytes) !== type) throw Error("Invalid " + type);
+  return bytes;
 }
 
 export async function cleanupTelegramUploads(db: D1Database, bucket: R2Bucket, recordId?: string) {
@@ -51,32 +61,46 @@ export async function cleanupTelegramUploads(db: D1Database, bucket: R2Bucket, r
   await forgetTelegramUploads(db, pending.map((p) => p.id));
 }
 
-export type TelegramMedia = { bucket: R2Bucket; download: (fileId: string) => Promise<Uint8Array> };
-export async function saveWithPhotos(
+export type TelegramFile = { id: string; pdf: boolean };
+export type TelegramMedia = {
+  bucket: R2Bucket;
+  download: (fileId: string, pdf: boolean) => Promise<Uint8Array>;
+};
+export async function saveWithFiles(
   db: D1Database,
   link: TelegramLink,
-  input: FuelRecordInput | ServiceRecordInput,
-  ids: string[],
+  input: TelegramRecordInput,
+  files: TelegramFile[],
   media: TelegramMedia,
 ) {
-  if (!ids.length || ids.length > MAX_TELEGRAM_PHOTOS) throw Error("Invalid photo count");
+  if (!files.length || files.length > MAX_TELEGRAM_PHOTOS) throw Error("Invalid file count");
   const recordId = crypto.randomUUID();
-  const resource = "serviceDate" in input ? "service-records" : "fuel-records";
+  const resource = "category" in input
+    ? "documents"
+    : "serviceDate" in input
+    ? "service-records"
+    : "fuel-records";
   const upload: TelegramUpload = {
     recordId,
-    files: ids.map(() => {
+    files: files.map(({ pdf }) => {
       const id = crypto.randomUUID();
-      return { id, r2Key: attachmentKey(link.tenantId, resource, recordId, id), size: 0 };
+      return {
+        id,
+        r2Key: attachmentKey(link.tenantId, resource, recordId, id),
+        size: 0,
+        contentType: contentTypeFor(pdf ? "pdf" : "jpeg"),
+      };
     }),
   };
   await stageTelegramUpload(db, upload);
   let committing = false;
   try {
-    // Keep only one image in memory at a time, including for full albums.
+    // Keep only one file in memory at a time, including for full albums.
     for (const [index, file] of upload.files.entries()) {
-      const bytes = await media.download(ids[index]!);
+      const source = files[index]!;
+      const bytes = await media.download(source.id, source.pdf);
       file.size = bytes.length;
-      await putAttachment(media.bucket, file.r2Key, bytes, "image/jpeg");
+      await putAttachment(media.bucket, file.r2Key, bytes, file.contentType);
     }
     committing = true;
     const saved = await saveTelegramRecord(db, link, input, upload);

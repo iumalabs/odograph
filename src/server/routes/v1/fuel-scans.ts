@@ -1,5 +1,5 @@
 import { sealChat } from "../../telegram/reminders";
-import { telegramJpeg } from "../../attachments/telegram";
+import { telegramJpeg, telegramPdf } from "../../attachments/telegram";
 import { type BotMessage, pairedMessage, type Reply } from "./telegram-fuel";
 import { Hono } from "hono";
 import type { AppEnv } from "../../types";
@@ -17,6 +17,7 @@ import {
   readFuelScan,
   reserveFuelPhoto,
   type ScanValues,
+  setTelegramDocuments,
   setTelegramHistory,
   setTelegramReminders,
   setTelegramService,
@@ -74,10 +75,14 @@ fuelScans.post("/vehicle/:id/pair", tenantContext, rateLimitBySession, async (c)
     return c.body(null, ok ? 204 : 409);
   }
   if (
-    (body?.action === "stats" || body?.action === "history") && typeof body.enabled === "boolean" &&
-    typeof body.choice === "string"
+    (body?.action === "stats" || body?.action === "history" || body?.action === "documents") &&
+    typeof body.enabled === "boolean" && typeof body.choice === "string"
   ) {
-    const setAccess = body.action === "stats" ? setTelegramStats : setTelegramHistory;
+    const setAccess = body.action === "stats"
+      ? setTelegramStats
+      : body.action === "history"
+      ? setTelegramHistory
+      : setTelegramDocuments;
     const ok = await setAccess(db, ctx, vehicle, body.choice, body.enabled);
     return c.body(null, ok ? 204 : 409);
   }
@@ -217,7 +222,10 @@ async function processMessage(env: Bindings, m: BotMessage): Promise<Reply | str
     chat,
     m,
     (file, unit, service) => recognize(env, file, unit, service),
-    { bucket: env.ATTACHMENTS, download: (file) => telegramJpeg(env.TELEGRAM_BOT_TOKEN!, file) },
+    {
+      bucket: env.ATTACHMENTS,
+      download: (file, pdf) => (pdf ? telegramPdf : telegramJpeg)(env.TELEGRAM_BOT_TOKEN!, file),
+    },
   );
   if (paired) return paired;
   const start = m.text?.match(/^\/start ([\da-f-]{36})$/);

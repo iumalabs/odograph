@@ -4005,6 +4005,9 @@ export type TelegramLink = TenantContext & {
   serviceEnabled: number;
   statsGrant: string | null;
   historyGrant: string | null;
+  documentGrant: string | null;
+  /** An unsaved document draft timed out. A late photo may belong to it, not to a fill-up. */
+  documentExpired: number;
   reminderGrant: string | null;
   draft: string | null;
   version: string;
@@ -4016,6 +4019,7 @@ export function telegramStatus(db: D1Database, ctx: TenantContext, vehicleId: st
     active.choice AS activeChoice, g.choice AS choice, g.vehicle_id IS NOT NULL AS allowed,
     CASE WHEN r.id IS NULL THEN 'off' WHEN r.address IS NULL THEN 'pending' ELSE 'active' END AS reminders,
     g.history_grant IS NOT NULL AS historyEnabled,
+    g.document_grant IS NOT NULL AS documentsEnabled,
     coalesce(g.stats_enabled,0) AS statsEnabled, coalesce(g.service_enabled,0) AS serviceEnabled
     FROM telegram_fuel t
     LEFT JOIN telegram_vehicles active ON active.user_id=t.user_id AND active.vehicle_id=t.vehicle_id
@@ -4182,15 +4186,16 @@ export async function setTelegramStats(
   return !!result.meta.changes;
 }
 
-export async function setTelegramHistory(
+async function setTelegramGrant(
   db: D1Database,
   ctx: TenantContext,
+  column: "history_grant" | "document_grant",
   vehicleId: string,
   choice: string,
   enabled: boolean,
 ) {
-  const result = await db.prepare(`UPDATE telegram_vehicles SET history_grant=?
-    WHERE user_id=? AND vehicle_id=? AND choice=? AND (history_grant IS NULL)=?
+  const result = await db.prepare(`UPDATE telegram_vehicles SET ${column}=?
+    WHERE user_id=? AND vehicle_id=? AND choice=? AND (${column} IS NULL)=?
     AND EXISTS(SELECT 1 FROM vehicles WHERE id=? AND tenant_id=?)
     AND EXISTS(SELECT 1 FROM telegram_fuel WHERE user_id=? AND expires IS NULL)`)
     .bind(
@@ -4204,6 +4209,26 @@ export async function setTelegramHistory(
       ctx.userId,
     ).run();
   return !!result.meta.changes;
+}
+
+export function setTelegramHistory(
+  db: D1Database,
+  ctx: TenantContext,
+  vehicleId: string,
+  choice: string,
+  enabled: boolean,
+) {
+  return setTelegramGrant(db, ctx, "history_grant", vehicleId, choice, enabled);
+}
+
+export function setTelegramDocuments(
+  db: D1Database,
+  ctx: TenantContext,
+  vehicleId: string,
+  choice: string,
+  enabled: boolean,
+) {
+  return setTelegramGrant(db, ctx, "document_grant", vehicleId, choice, enabled);
 }
 
 export type HistoryEntry = {
@@ -4303,9 +4328,10 @@ export async function correctTelegramRecord(
 export function telegramLink(db: D1Database, chat: string) {
   return db.prepare(`SELECT t.user_id AS userId,u.tenant_id AS tenantId,t.vehicle_id AS vehicleId,
     v.name,v.odometer_unit AS unit,t.currency,t.zone,t.version,t.service_enabled AS serviceEnabled,
-    r.id AS reminderGrant,g.history_grant AS historyGrant,
+    r.id AS reminderGrant,g.history_grant AS historyGrant,g.document_grant AS documentGrant,
     CASE WHEN g.stats_enabled=1 THEN g.choice END AS statsGrant,
-    CASE WHEN t.draft_until>unixepoch() THEN t.draft END AS draft
+    CASE WHEN t.draft_until>unixepoch() THEN t.draft END AS draft,
+    t.draft_until<=unixepoch() AND coalesce(json_extract(t.draft,'$.kind')='document',0) AS documentExpired
     FROM telegram_fuel t JOIN users u ON t.user_id=u.id
     JOIN vehicles v ON v.id=t.vehicle_id AND v.tenant_id=u.tenant_id
     LEFT JOIN telegram_vehicles g ON g.user_id=t.user_id AND g.vehicle_id=t.vehicle_id
@@ -4328,9 +4354,24 @@ export async function setTelegramDraft(
     AND (json_extract(?,'$.correction.grant') IS NULL OR EXISTS (
       SELECT 1 FROM telegram_vehicles g WHERE g.user_id=telegram_fuel.user_id AND g.vehicle_id=telegram_fuel.vehicle_id
       AND g.history_grant=json_extract(?,'$.correction.grant')))
+    AND (json_extract(?,'$.document.grant') IS NULL OR EXISTS (
+      SELECT 1 FROM telegram_vehicles g WHERE g.user_id=telegram_fuel.user_id AND g.vehicle_id=telegram_fuel.vehicle_id
+      AND g.document_grant=json_extract(?,'$.document.grant')))
     AND (photos<6 OR photo_window<=unixepoch() OR ?=0)`,
   )
-    .bind(draft, version, +photo, +photo, link.userId, link.version, draft, draft, +photo).run();
+    .bind(
+      draft,
+      version,
+      +photo,
+      +photo,
+      link.userId,
+      link.version,
+      draft,
+      draft,
+      draft,
+      draft,
+      +photo,
+    ).run();
   return r.meta.changes ? version : null;
 }
 
@@ -4365,7 +4406,7 @@ function telegramGuardParams(link: TelegramLink, service: boolean) {
 
 export type TelegramUpload = {
   recordId: string;
-  files: { id: string; r2Key: string; size: number }[];
+  files: { id: string; r2Key: string; size: number; contentType: string }[];
 };
 
 // Register object keys before writing to R2. A successful save removes the marker in the
@@ -4400,34 +4441,84 @@ export function forgetTelegramUploads(db: D1Database, ids: string[]) {
 function telegramAttachments(
   db: D1Database,
   link: TelegramLink,
-  service: boolean,
+  input: TelegramRecordInput,
   upload: TelegramUpload,
   now: string,
 ) {
-  const query = service
+  const query = "category" in input
+    ? `INSERT INTO document_attachments(id,tenant_id,document_id,r2_key,content_type,size,created_at)
+ SELECT ?,tenant_id,id,?,?,?,? FROM documents WHERE id=? AND tenant_id=?`
+    : "serviceDate" in input
     ? `INSERT INTO service_record_attachments(id,tenant_id,service_record_id,r2_key,content_type,size,created_at)
- SELECT ?,tenant_id,id,?,'image/jpeg',?,? FROM service_records WHERE id=? AND tenant_id=?`
+ SELECT ?,tenant_id,id,?,?,?,? FROM service_records WHERE id=? AND tenant_id=?`
     : `INSERT INTO fuel_record_attachments(id,tenant_id,fuel_record_id,r2_key,content_type,size,created_at)
- SELECT ?,tenant_id,id,?,'image/jpeg',?,? FROM fuel_records WHERE id=? AND tenant_id=?`;
+ SELECT ?,tenant_id,id,?,?,?,? FROM fuel_records WHERE id=? AND tenant_id=?`;
   return [
     ...upload.files.map((file) =>
-      db.prepare(query).bind(file.id, file.r2Key, file.size, now, upload.recordId, link.tenantId)
+      db.prepare(query).bind(
+        file.id,
+        file.r2Key,
+        file.contentType,
+        file.size,
+        now,
+        upload.recordId,
+        link.tenantId,
+      )
     ),
     db.prepare(`DELETE FROM telegram_uploads WHERE record_id=? AND
- (EXISTS(SELECT 1 FROM service_records WHERE id=?) OR EXISTS(SELECT 1 FROM fuel_records WHERE id=?))`)
-      .bind(upload.recordId, upload.recordId, upload.recordId),
+ (EXISTS(SELECT 1 FROM service_records WHERE id=?) OR EXISTS(SELECT 1 FROM fuel_records WHERE id=?)
+  OR EXISTS(SELECT 1 FROM documents WHERE id=?))`)
+      .bind(upload.recordId, upload.recordId, upload.recordId, upload.recordId),
   ];
+}
+
+export type TelegramRecordInput = FuelRecordInput | ServiceRecordInput | DocumentInput;
+
+// Same guarantee as telegramSaveGuard: the permission and the reviewed draft are checked in the
+// transaction that saves the document.
+function telegramDocumentInsert(
+  db: D1Database,
+  link: TelegramLink,
+  id: string,
+  now: string,
+  input: DocumentInput,
+) {
+  return db.prepare(`INSERT INTO documents
+    (id,tenant_id,vehicle_id,title,category,expiry_date,notes,created_at,updated_at)
+    SELECT ?,u.tenant_id,t.vehicle_id,?,?,?,?,?,?
+    FROM telegram_fuel t JOIN users u ON u.id=t.user_id
+    JOIN vehicles v ON v.id=t.vehicle_id AND v.tenant_id=u.tenant_id
+    JOIN telegram_vehicles g ON g.user_id=t.user_id AND g.vehicle_id=t.vehicle_id
+    WHERE t.user_id=? AND t.vehicle_id=? AND t.version=? AND u.tenant_id=?
+    AND t.expires IS NULL AND t.draft_until>unixepoch()
+    AND json_extract(t.draft,'$.kind')='document'
+    AND g.document_grant=json_extract(t.draft,'$.document.grant')`)
+    .bind(
+      id,
+      input.title,
+      input.category,
+      input.expiryDate,
+      input.notes,
+      now,
+      now,
+      link.userId,
+      link.vehicleId,
+      link.version,
+      link.tenantId,
+    );
 }
 
 export async function saveTelegramRecord(
   db: D1Database,
   link: TelegramLink,
-  input: FuelRecordInput | ServiceRecordInput,
+  input: TelegramRecordInput,
   upload?: TelegramUpload,
 ) {
   const id = upload?.recordId ?? crypto.randomUUID();
   const now = new Date().toISOString();
-  const statements = "serviceDate" in input
+  const statements = "category" in input
+    ? [telegramDocumentInsert(db, link, id, now, input)]
+    : "serviceDate" in input
     ? serviceInsertStatements(db, link, link.vehicleId, id, now, input, link)
     : fuelInsertStatements(db, link, link.vehicleId, id, now, input, link);
   const results = await db.batch([
@@ -4457,11 +4548,12 @@ export async function saveTelegramRecord(
           ),
       ]
       : []),
-    ...(upload ? telegramAttachments(db, link, "serviceDate" in input, upload, now) : []),
+    ...(upload ? telegramAttachments(db, link, input, upload, now) : []),
     db.prepare(`UPDATE telegram_fuel SET draft=NULL,draft_until=NULL,version=?
     WHERE user_id=? AND version=? AND (EXISTS(SELECT 1 FROM fuel_records WHERE id=?)
-      OR EXISTS(SELECT 1 FROM service_records WHERE id=?))`)
-      .bind(crypto.randomUUID(), link.userId, link.version, id, id),
+      OR EXISTS(SELECT 1 FROM service_records WHERE id=?)
+      OR EXISTS(SELECT 1 FROM documents WHERE id=?))`)
+      .bind(crypto.randomUUID(), link.userId, link.version, id, id, id),
   ]);
   return !!results[0]?.meta.changes;
 }

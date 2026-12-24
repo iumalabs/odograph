@@ -186,7 +186,7 @@ it("keeps the repair draft on partial upload failure and attaches each file once
     (await env.ATTACHMENTS.list({ prefix: "tenants/" + owner.tenantId + "/" })).objects;
   const download = media.download;
   media.download = (file) =>
-    file === "photo2" ? Promise.reject(Error("unavailable")) : download(file);
+    file === "photo2" ? Promise.reject(Error("unavailable")) : download(file, false);
   expect((await send(first)).text).toContain("изменились");
   expect((await send(save)).text).toContain("Не удалось");
   expect(await objects()).toHaveLength(0);
@@ -215,7 +215,7 @@ it("cleans up a service upload if access is revoked during download", async () =
   const download = media.download;
   media.download = async (file) => {
     await toggle(false);
-    return download(file);
+    return download(file, false);
   };
   expect((await send(save)).text).toContain("изменились");
   expect(await records()).toHaveLength(0);
@@ -224,7 +224,10 @@ it("cleans up a service upload if access is revoked during download", async () =
 });
 it("preserves live upload markers and removes abandoned files idempotently", async () => {
   const recordId = crypto.randomUUID(), r2Key = "test/" + recordId;
-  await stageTelegramUpload(db, { recordId, files: [{ id: "test", r2Key, size: 1 }] });
+  await stageTelegramUpload(db, {
+    recordId,
+    files: [{ id: "test", r2Key, size: 1, contentType: "image/jpeg" }],
+  });
   await env.ATTACHMENTS.put(r2Key, "x");
   await cleanupTelegramUploads(db, env.ATTACHMENTS);
   expect(await env.ATTACHMENTS.head(r2Key)).not.toBeNull();

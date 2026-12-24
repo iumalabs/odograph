@@ -404,7 +404,8 @@ CREATE TABLE telegram_uploads (
 CREATE INDEX telegram_uploads_expiry ON telegram_uploads(expires);
 
 -- The vehicles a linked chat can use, and what it may do with each. See
--- specs/065-telegram-vehicles, specs/068-telegram-stats and specs/070-telegram-history.
+-- specs/065-telegram-vehicles, specs/068-telegram-stats, specs/070-telegram-history and
+-- specs/072-telegram-documents.
 
 CREATE TABLE telegram_vehicles (
   user_id TEXT NOT NULL REFERENCES telegram_fuel(user_id) ON DELETE CASCADE,
@@ -413,6 +414,7 @@ CREATE TABLE telegram_vehicles (
   service_enabled INTEGER NOT NULL DEFAULT 0 CHECK (service_enabled IN (0, 1)),
   stats_enabled INTEGER NOT NULL DEFAULT 0 CHECK (stats_enabled IN (0, 1)),
   history_grant TEXT,
+  document_grant TEXT,
   PRIMARY KEY (user_id, vehicle_id),
   UNIQUE (user_id, choice)
 );
@@ -424,6 +426,15 @@ BEGIN
   UPDATE telegram_fuel SET draft=NULL,draft_until=NULL,version=lower(hex(randomblob(16)))
   WHERE user_id=NEW.user_id AND vehicle_id=NEW.vehicle_id
     AND json_extract(draft,'$.correction.grant')=OLD.history_grant;
+END;
+
+-- Revoking access discards only a pending document for this vehicle.
+CREATE TRIGGER telegram_documents_revoked AFTER UPDATE OF document_grant ON telegram_vehicles
+WHEN OLD.document_grant IS NOT NULL AND NEW.document_grant IS NULL
+BEGIN
+  UPDATE telegram_fuel SET draft=NULL,draft_until=NULL,version=lower(hex(randomblob(16)))
+  WHERE user_id=NEW.user_id AND vehicle_id=NEW.vehicle_id
+    AND json_extract(draft,'$.document.grant')=OLD.document_grant;
 END;
 
 -- See specs/066-telegram-reminders.

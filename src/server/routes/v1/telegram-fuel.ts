@@ -1,10 +1,16 @@
+import {
+  type DocumentDraft,
+  documentInput,
+  documentReview,
+  documentSaveOptions,
+  documentWords,
+  editDocument,
+  isCalendarDate,
+} from "../../telegram/documents";
 import { completionButton } from "../../telegram/reminders";
 import { sha256Hex } from "../../auth/session";
-import {
-  MAX_TELEGRAM_PHOTOS,
-  saveWithPhotos,
-  type TelegramMedia,
-} from "../../attachments/telegram";
+import { MAX_TELEGRAM_PHOTOS, saveWithFiles, type TelegramMedia } from "../../attachments/telegram";
+import { MAX_ATTACHMENT_BYTES } from "../../attachments/validate";
 import {
   correctTelegramRecord,
   type FuelRecordInput,
@@ -25,7 +31,8 @@ import {
 
 type Field = keyof ScanValues | "date" | "description" | "notes" | "performedBy";
 type Draft = ScanValues & {
-  kind?: "service" | "fuel";
+  kind?: "service" | "fuel" | "document";
+  document?: DocumentDraft;
   correction?: { id: string; updatedAt: string; grant: string };
   completion?:
     & Pick<
@@ -48,6 +55,7 @@ export type BotMessage = {
   from?: { language_code?: string };
   text?: string;
   photo?: { file_id: string }[];
+  document?: { file_id: string; mime_type?: string; file_size?: number };
 };
 export type Reply = {
   text: string;
@@ -55,132 +63,131 @@ export type Reply = {
 };
 
 function words(ru: boolean) {
-  return ru
-    ? {
-      fields: {
-        odometer: "Пробег",
-        volume: "Объём",
-        cost: "Сумма",
-        date: "Дата",
-        description: "Работы",
-        notes: "Заметки",
-        performedBy: "Исполнитель",
-      },
-      save: "✅ Сохранить",
-      attach: "📎 Сохранить с фото",
-      without: "✅ Сохранить без фото",
-      uploaded: "Прикреплено фото",
-      full: "В черновике уже 6 фото. Сохраните или отмените его.",
-      uploadFailed:
-        "Не удалось подтвердить сохранение с фото. Проверьте журнал или повторите попытку.",
-      cancel: "❌ Отмена",
-      start: "⛽ Заправка",
-      vehicles: "🚗 Автомобили",
-      stats: "📊 Статистика",
-      history: "📒 История",
-      historyDenied: "Разрешите просмотр и правку истории в разделе «Топливо» Odograph.",
-      historyHint: "Выберите запись для исправления.",
-      historyEmpty: "На этой странице нет записей.",
-      correcting:
-        "Правка записи. Выберите поле и сохраните изменения. Фотографии и сроки ТО останутся прежними.",
-      update: "💾 Сохранить изменения",
-      updated: "Запись обновлена.",
-      due: "📅 Ближайшее ТО",
-      next: "Следующее ТО",
-      completing:
-        "Укажите пробег и стоимость или пришлите фото чека. Проверьте дату. Сохранение перенесёт срок ТО.",
-      baseline:
-        "Проверьте дату и пробег. Укажите выполненное ТО после предыдущего, не позднее сегодняшнего дня.",
-      mileage: "Укажите пробег при выполнении ТО.",
-      choose: "Выберите машину. Чтобы добавить ещё одну, откройте её раздел «Топливо» в Odograph.",
-      selected: "Выбрана машина",
-      back: "Назад",
-      service: "🔧 Ремонт и ТО",
-      serviceSaved: "Запись добавлена в журнал обслуживания.",
-      disabled: "Включите запись ТО в разделе «Топливо» Odograph.",
-      conflict: "Сначала сохраните текущий черновик или отправьте /cancel.",
-      serviceHint:
-        "Опишите работы или отправьте фото счёта для распознавания суммы и пробега. Остальные поля необязательны.",
-      self: "Самостоятельно",
-      shop: "В мастерской",
-      clear: "Очистить",
-      saved: "Заправка сохранена.",
-      cancelled: "Черновик удалён.",
-      help:
-        "Пришлите фото одометра и колонки или чека. Снимки обрабатывает Cloudflare Workers AI. Для ручного ввода нажмите «Заправка». /unlink — отключить.",
-      review: "Проверьте данные. Нажмите на поле для правки или пришлите ещё фото.",
-      enter: "Введите значение",
-      invalid: "Проверьте формат и повторите ввод.",
-      stale: "Данные изменились. Проверьте их ещё раз.",
-      limit: "Лимит фото. Повторите через 10 минут или введите данные вручную.",
-      failed: "Не удалось прочитать фото. Попробуйте ещё раз или введите данные вручную.",
-      removed: "Telegram отключён.",
-      missing: "Заполните все поля перед сохранением.",
-      reset: "Единицы изменились. Отмените черновик и начните заново.",
-    }
-    : {
-      fields: {
-        odometer: "Odometer",
-        volume: "Volume",
-        cost: "Total",
-        date: "Date",
-        description: "Work",
-        notes: "Notes",
-        performedBy: "Performed by",
-      },
-      save: "✅ Save",
-      attach: "📎 Save with photos",
-      without: "✅ Save without photos",
-      uploaded: "Photos attached",
-      full: "This draft already has six photos. Save or cancel it.",
-      uploadFailed: "Could not confirm saving with photos. Check the log or try again.",
-      cancel: "❌ Cancel",
-      start: "⛽ Fill-up",
-      vehicles: "🚗 Vehicles",
-      stats: "📊 Stats",
-      history: "📒 History",
-      historyDenied: "Allow history and edits in Odograph under Fuel.",
-      historyHint: "Select a record to correct it.",
-      historyEmpty: "No records on this page.",
-      correcting:
-        "Editing a saved record. Select a field, then save changes. Photos and reminders stay unchanged.",
-      update: "💾 Save changes",
-      updated: "Record updated.",
-      due: "📅 Upcoming maintenance",
-      next: "Next maintenance",
-      completing:
-        "Enter mileage and cost or send a receipt photo. Check the date. Saving advances this reminder.",
-      baseline:
-        "Check mileage and date. Record work after the previous service and no later than today.",
-      mileage: "Enter the odometer at service.",
-      choose: "Choose a vehicle. To add another, open Fuel for that vehicle in Odograph.",
-      selected: "Selected vehicle",
-      back: "Back",
-      service: "🔧 Repair & service",
-      serviceSaved: "Service record saved.",
-      disabled: "Enable service logging in Odograph under Fuel.",
-      conflict: "Save the current draft first or send /cancel.",
-      serviceHint:
-        "Describe the work or send an invoice photo to read the total and mileage. The remaining fields are optional.",
-      self: "DIY",
-      shop: "Workshop",
-      clear: "Clear",
-      saved: "Fill-up saved.",
-      cancelled: "Draft discarded.",
-      help:
-        "Send dashboard and pump or receipt photos. Cloudflare Workers AI processes photos. Tap Fill-up for manual entry. /unlink disconnects.",
-      review: "Check the details. Tap a field to edit it or send another photo.",
-      enter: "Enter a value",
-      invalid: "Check the format and try again.",
-      stale: "Details changed. Review again.",
-      limit: "Photo limit reached. Try in 10 minutes or enter values manually.",
-      failed: "Could not read the photo. Retry or enter values manually.",
-      removed: "Telegram disconnected.",
-      missing: "Complete all fields before saving.",
-      reset: "Units changed. Cancel this draft and start again.",
-    };
+  return { ...(ru ? russian : english), document: documentWords(ru) };
 }
 type Words = ReturnType<typeof words>;
+const russian = {
+  fields: {
+    odometer: "Пробег",
+    volume: "Объём",
+    cost: "Сумма",
+    date: "Дата",
+    description: "Работы",
+    notes: "Заметки",
+    performedBy: "Исполнитель",
+  },
+  save: "✅ Сохранить",
+  attach: "📎 Сохранить с фото",
+  without: "✅ Сохранить без фото",
+  uploaded: "Прикреплено фото",
+  full: "В черновике уже 6 фото. Сохраните или отмените его.",
+  uploadFailed: "Не удалось подтвердить сохранение с фото. Проверьте журнал или повторите попытку.",
+  cancel: "❌ Отмена",
+  start: "⛽ Заправка",
+  vehicles: "🚗 Автомобили",
+  stats: "📊 Статистика",
+  history: "📒 История",
+  historyDenied: "Разрешите просмотр и правку истории в разделе «Топливо» Odograph.",
+  historyHint: "Выберите запись для исправления.",
+  historyEmpty: "На этой странице нет записей.",
+  correcting:
+    "Правка записи. Выберите поле и сохраните изменения. Фотографии и сроки ТО останутся прежними.",
+  update: "💾 Сохранить изменения",
+  updated: "Запись обновлена.",
+  due: "📅 Ближайшее ТО",
+  next: "Следующее ТО",
+  completing:
+    "Укажите пробег и стоимость или пришлите фото чека. Проверьте дату. Сохранение перенесёт срок ТО.",
+  baseline:
+    "Проверьте дату и пробег. Укажите выполненное ТО после предыдущего, не позднее сегодняшнего дня.",
+  mileage: "Укажите пробег при выполнении ТО.",
+  choose: "Выберите машину. Чтобы добавить ещё одну, откройте её раздел «Топливо» в Odograph.",
+  selected: "Выбрана машина",
+  back: "Назад",
+  service: "🔧 Ремонт и ТО",
+  serviceSaved: "Запись добавлена в журнал обслуживания.",
+  disabled: "Включите запись ТО в разделе «Топливо» Odograph.",
+  conflict: "Сначала сохраните текущий черновик или отправьте /cancel.",
+  serviceHint:
+    "Опишите работы или отправьте фото счёта для распознавания суммы и пробега. Остальные поля необязательны.",
+  self: "Самостоятельно",
+  shop: "В мастерской",
+  clear: "Очистить",
+  saved: "Заправка сохранена.",
+  cancelled: "Черновик удалён.",
+  help:
+    "Пришлите фото одометра и колонки или чека. Снимки обрабатывает Cloudflare Workers AI. Для ручного ввода нажмите «Заправка». /unlink — отключить.",
+  review: "Проверьте данные. Нажмите на поле для правки или пришлите ещё фото.",
+  enter: "Введите значение",
+  invalid: "Проверьте формат и повторите ввод.",
+  stale: "Данные изменились. Проверьте их ещё раз.",
+  limit: "Лимит фото. Повторите через 10 минут или введите данные вручную.",
+  failed: "Не удалось прочитать фото. Попробуйте ещё раз или введите данные вручную.",
+  removed: "Telegram отключён.",
+  missing: "Заполните все поля перед сохранением.",
+  reset: "Единицы изменились. Отмените черновик и начните заново.",
+};
+const english: typeof russian = {
+  fields: {
+    odometer: "Odometer",
+    volume: "Volume",
+    cost: "Total",
+    date: "Date",
+    description: "Work",
+    notes: "Notes",
+    performedBy: "Performed by",
+  },
+  save: "✅ Save",
+  attach: "📎 Save with photos",
+  without: "✅ Save without photos",
+  uploaded: "Photos attached",
+  full: "This draft already has six photos. Save or cancel it.",
+  uploadFailed: "Could not confirm saving with photos. Check the log or try again.",
+  cancel: "❌ Cancel",
+  start: "⛽ Fill-up",
+  vehicles: "🚗 Vehicles",
+  stats: "📊 Stats",
+  history: "📒 History",
+  historyDenied: "Allow history and edits in Odograph under Fuel.",
+  historyHint: "Select a record to correct it.",
+  historyEmpty: "No records on this page.",
+  correcting:
+    "Editing a saved record. Select a field, then save changes. Photos and reminders stay unchanged.",
+  update: "💾 Save changes",
+  updated: "Record updated.",
+  due: "📅 Upcoming maintenance",
+  next: "Next maintenance",
+  completing:
+    "Enter mileage and cost or send a receipt photo. Check the date. Saving advances this reminder.",
+  baseline:
+    "Check mileage and date. Record work after the previous service and no later than today.",
+  mileage: "Enter the odometer at service.",
+  choose: "Choose a vehicle. To add another, open Fuel for that vehicle in Odograph.",
+  selected: "Selected vehicle",
+  back: "Back",
+  service: "🔧 Repair & service",
+  serviceSaved: "Service record saved.",
+  disabled: "Enable service logging in Odograph under Fuel.",
+  conflict: "Save the current draft first or send /cancel.",
+  serviceHint:
+    "Describe the work or send an invoice photo to read the total and mileage. The remaining fields are optional.",
+  self: "DIY",
+  shop: "Workshop",
+  clear: "Clear",
+  saved: "Fill-up saved.",
+  cancelled: "Draft discarded.",
+  help:
+    "Send dashboard and pump or receipt photos. Cloudflare Workers AI processes photos. Tap Fill-up for manual entry. /unlink disconnects.",
+  review: "Check the details. Tap a field to edit it or send another photo.",
+  enter: "Enter a value",
+  invalid: "Check the format and try again.",
+  stale: "Details changed. Review again.",
+  limit: "Photo limit reached. Try in 10 minutes or enter values manually.",
+  failed: "Could not read the photo. Retry or enter values manually.",
+  removed: "Telegram disconnected.",
+  missing: "Complete all fields before saving.",
+  reset: "Units changed. Cancel this draft and start again.",
+};
 function keyboard(text: string, keyboard: string[][]): Reply {
   return { text, reply_markup: { keyboard, resize_keyboard: true } };
 }
@@ -226,11 +233,7 @@ function edit(d: Draft, field: Field, text: string, w: Words) {
     if (text !== w.self && text !== w.shop) return false;
     d.performedBy = text === w.self ? "self" : "shop";
   } else if (field === "date") {
-    const date = new Date(text);
-    if (
-      !/^\d{4}-\d{2}-\d{2}$/.test(text) || !Number.isFinite(+date) ||
-      date.toISOString().slice(0, 10) !== text
-    ) return false;
+    if (!isCalendarDate(text)) return false;
     d.date = text;
   } else {
     const n = Number(text.replace(",", "."));
@@ -252,6 +255,10 @@ function saveOptions(link: TelegramLink, d: Draft, w: Words) {
   };
 }
 function review(link: TelegramLink, d: Draft, w: Words, notice = ""): Reply {
+  if (d.document) {
+    const { text, rows } = documentReview(link, d.document, w.document, localDate(link), notice);
+    return keyboard(text, rows);
+  }
   const options = saveOptions(link, d, w);
   const saveRows = [[options.plain]];
   if (options.attach) saveRows.push([options.attach]);
@@ -337,8 +344,15 @@ function review(link: TelegramLink, d: Draft, w: Words, notice = ""): Reply {
 
 function home(link: TelegramLink, w: Words, notice = "") {
   const actions = link.serviceEnabled ? [w.start, w.service] : [w.start];
-  return keyboard([notice, link.name + " · " + link.unit, w.help].filter(Boolean).join("\n"), [
+  const lines = [
+    notice,
+    link.name + " · " + link.unit,
+    w.help,
+    link.documentGrant && w.document.help,
+  ];
+  return keyboard(lines.filter(Boolean).join("\n"), [
     actions,
+    ...(link.documentGrant ? [[w.document.start]] : []),
     [w.vehicles, w.stats, w.history],
     ...(link.reminderGrant ? [[w.due]] : []),
   ]);
@@ -610,6 +624,79 @@ async function stats(
   };
 }
 
+/**
+ * One message about a document. Handled apart from fuel and service drafts so that document files
+ * never reach photo recognition. Returns null if the draft changed meanwhile: reload it and retry.
+ */
+async function documentMessage(
+  db: D1Database,
+  chat: string,
+  link: TelegramLink,
+  draft: Draft | null,
+  m: BotMessage,
+  w: Words,
+  media?: TelegramMedia,
+): Promise<Reply | null> {
+  const words = w.document;
+  if (!link.documentGrant) return home(link, w, words.denied);
+  if (draft && !draft.document) return review(link, draft, w, w.conflict);
+  const text = m.text?.trim() ?? "";
+  const d: Draft = draft ?? { ...newDraft(link, false), kind: "document" };
+  const document: DocumentDraft = d.document ??= {
+    grant: link.documentGrant,
+    editing: "category",
+    files: [],
+  };
+
+  const photo = m.photo?.at(-1);
+  if (photo || m.document) {
+    if (
+      !photo && (m.document!.mime_type !== "application/pdf" ||
+        (m.document!.file_size ?? 0) > MAX_ATTACHMENT_BYTES)
+    ) return review(link, d, w, words.unsupported);
+    const file = { id: photo?.file_id ?? m.document!.file_id, pdf: !photo };
+    if (!document.files.some((known) => known.id === file.id)) {
+      if (document.files.length >= MAX_TELEGRAM_PHOTOS) return review(link, d, w, words.full);
+      document.files.push(file);
+    }
+    const version = await setTelegramDraft(db, link, JSON.stringify(d), true);
+    if (version) return review({ ...link, version }, d, w);
+    const current = await telegramLink(db, chat);
+    if (current?.version !== link.version) return null;
+    document.files = document.files.filter((known) => known.id !== file.id);
+    return review(link, d, w, words.limit);
+  }
+
+  if ([w.start, "/fuel", w.service, "/service", "/repair"].includes(text)) {
+    return review(link, d, w, words.conflict);
+  }
+  if (text.startsWith(words.save) || text.startsWith(words.attach)) {
+    const options = documentSaveOptions(link.version, document, words);
+    const input = documentInput(document, words);
+    if (!input || (text !== options.plain && text !== options.attach)) {
+      return review(link, d, w, words.stale);
+    }
+    if (text !== options.attach) {
+      return await saveTelegramRecord(db, link, input)
+        ? home(link, w, words.saved)
+        : { text: words.stale };
+    }
+    if (!media) return review(link, d, w, words.uploadFailed);
+    try {
+      return await saveWithFiles(db, link, input, document.files, media)
+        ? home(link, w, words.saved + "\n" + words.attached + ": " + document.files.length)
+        : { text: words.stale };
+    } catch {
+      return review(link, d, w, words.uploadFailed);
+    }
+  }
+  if (text !== words.start && text !== "/document" && text !== "/start") {
+    if (!editDocument(document, text, words)) return review(link, d, w, words.invalid);
+  }
+  const version = await setTelegramDraft(db, link, JSON.stringify(d));
+  return version ? review({ ...link, version }, d, w) : { text: words.stale };
+}
+
 export async function pairedMessage(
   db: D1Database,
   chat: string,
@@ -639,6 +726,8 @@ export async function pairedMessage(
   }
   // Album photos may finish in either order. Retry the merge against the latest revision,
   // never against a replacement draft or a different pairing.
+  const startsDocument = text === w.document.start || text === "/document";
+  const openDraft = parseDraft(initial);
   let link: TelegramLink | null = initial;
   let scan: { id: string; values: ScanValues | null } | undefined;
   for (let attempt = 0; attempt < 8; attempt++) {
@@ -665,6 +754,18 @@ export async function pairedMessage(
           ? home(link, w, w.cancelled)
           : { text: w.stale };
       }
+      // The document was saved or cancelled while this file waited. It must not reach another
+      // draft, where a photo would go to recognition.
+      if (openDraft?.document && d?.id !== openDraft.id) return { text: w.stale };
+      if (d?.document || startsDocument) {
+        const reply = await documentMessage(db, chat, link, d, m, w, media);
+        if (reply) return reply;
+        continue;
+      }
+      if (!d && link.documentExpired && (file || m.document)) {
+        return home(link, w, w.document.timedOut);
+      }
+      if (m.document && !d) return home(link, w, link.documentGrant ? w.document.startFirst : "");
       if (d && d.unit !== link.unit) return keyboard(w.reset, [[w.cancel]]);
       const service = text === w.service || text === "/service" || text === "/repair";
       const fuel = text === w.start || text === "/fuel";
@@ -687,7 +788,7 @@ export async function pairedMessage(
           const ok = await correctTelegramRecord(db, link, {
             id: d.correction.id,
             updatedAt: d.correction.updatedAt,
-            kind: d.kind ?? "fuel",
+            kind: d.kind === "service" ? "service" : "fuel",
             date: d.date,
             description: d.description ?? null,
             volume: d.volume,
@@ -763,7 +864,13 @@ export async function pairedMessage(
         if (attach) {
           if (!media || !d.photos?.length) return review(link, d, w, w.uploadFailed);
           try {
-            const ok = await saveWithPhotos(db, link, input, d.photos, media);
+            const ok = await saveWithFiles(
+              db,
+              link,
+              input,
+              d.photos.map((id) => ({ id, pdf: false })),
+              media,
+            );
             return ok ? home(link, w, saved + "\n" + w.uploaded + ": " + d.photos.length) : stale;
           } catch {
             return review(link, d, w, w.uploadFailed);

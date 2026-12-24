@@ -29,6 +29,9 @@ const en = {
   pairHistoryOff: "Revoke history and edits",
   pairHistoryActive:
     "Use /history to review and correct fill-ups. Service records also require service entry access.",
+  pairDocumentsOn: "Allow documents",
+  pairDocumentsOff: "Revoke document access",
+  pairDocumentsActive: "Send /document in Telegram to save insurance, inspection and other papers.",
   pairStatsOn: "Allow expense access",
   pairStatsOff: "Revoke expense access",
   pairStatsActive: "Send /stats in Telegram to see all-time expenses, mileage and fuel economy.",
@@ -401,6 +404,10 @@ const ru = {
   pairHistoryOff: "Закрыть доступ к истории и правкам",
   pairHistoryActive:
     "В /history можно исправлять заправки. Для работ по обслуживанию также разрешите запись ТО.",
+  pairDocumentsOn: "Разрешить документы",
+  pairDocumentsOff: "Запретить документы",
+  pairDocumentsActive:
+    "Отправьте /document в Telegram, чтобы сохранить страховку, техосмотр и другие документы.",
   pairStatsOn: "Разрешить доступ к расходам",
   pairStatsOff: "Закрыть доступ к расходам",
   pairStatsActive:
