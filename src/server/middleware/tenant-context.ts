@@ -37,6 +37,10 @@ export const tenantContext = createMiddleware<AppEnv>(async (c, next) => {
  * — the same Variable rateLimitBySession already reads, so it throttles token-authenticated
  * callers with zero changes to rate-limit.ts (research.md). A read-scoped token is blocked from
  * every non-GET/HEAD method here, centrally, before any route handler runs (research.md).
+ *
+ * The offline queue names the user who made each change in `X-Queue-Owner`. If another account has
+ * signed in since (another tab shares the cookie), the write is refused as unauthenticated, so the
+ * client keeps it and asks for a sign-in instead of saving it to the wrong account (issue #348).
  */
 export const tenantContextOrToken = createMiddleware<AppEnv>(async (c, next) => {
   const resolved = await resolveSession(
@@ -46,6 +50,10 @@ export const tenantContextOrToken = createMiddleware<AppEnv>(async (c, next) => 
   );
 
   if (resolved) {
+    const queueOwner = c.req.header("X-Queue-Owner");
+    if (queueOwner && queueOwner !== resolved.userId) {
+      return c.json({ error: "account_changed" }, 401);
+    }
     c.set("tenant", { tenantId: resolved.tenantId, userId: resolved.userId });
     c.set("sessionTokenHash", resolved.tokenHash);
     c.set("authScope", "session");

@@ -27,4 +27,4 @@ createRoot(rootElement).render(
 );
 
 registerServiceWorker();
-void initOfflineQueue();
+initOfflineQueue();

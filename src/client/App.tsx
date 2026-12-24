@@ -84,9 +84,10 @@ import {
   mergeVehicles,
 } from "./offline/merge";
 import {
+  eraseQueue,
   getSnapshot as getQueueSnapshot,
   onSyncEvent,
-  resolveReauth,
+  setQueueOwner,
   subscribe as subscribeQueue,
 } from "./offline/queue";
 import type { PendingActionType } from "./offline/types";
@@ -374,10 +375,10 @@ export function App() {
     selectVehicle(fallback);
   }, [vehicles, selectedVehicleId, vehiclesLoaded]);
 
-  // Resumes a queue paused on a 401 once the user signs back in (research.md) — a no-op if the
-  // queue was never paused (e.g. ordinary first sign-in).
+  // The offline queue only ever holds the signed-in user's actions (issue #348). Signing back in
+  // also resumes a queue paused on a 401 (research.md).
   useEffect(() => {
-    if (identity) resolveReauth();
+    setQueueOwner(identity?.userId ?? null).catch(() => setError(t("genericError")));
   }, [identity]);
 
   // Every vehicle-scoped fetch below is also gated on `identity`, not just `selectedVehicleId` —
@@ -609,6 +610,7 @@ export function App() {
     try {
       await deleteAccount(REQUIRED_CONFIRMATION_PHRASE);
       setIdentity(null);
+      if (identity) await eraseQueue(identity.userId);
     } catch {
       setError(t("genericError"));
     }
