@@ -83,8 +83,7 @@ test.describe("VIN lookup (spec 030)", () => {
     await authedPage.getByRole("button", { name: t("lookupVinButton"), exact: true }).click();
     await expect(authedPage.getByLabel(t("vehicleMakeLabel"))).toHaveValue("Honda");
 
-    // addVehicle() always fills Year itself (works around issue #178) — pin it to what the
-    // mocked VIN lookup already set, so it doesn't clobber that value.
+    // addVehicle() always fills Year itself, so pin it to what the mocked VIN lookup already set.
     await addVehicle(authedPage, { name: "VIN Test Car", odometerUnit: "km", year: "2018" });
     const card = vehicleCard(authedPage, "VIN Test Car");
     await expect(card).toContainText("Honda Civic 2018");

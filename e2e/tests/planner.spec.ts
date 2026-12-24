@@ -82,13 +82,7 @@ test.describe("maintenance planner (spec 025)", () => {
       .click();
     await doneResponse;
 
-    // Known bug (github.com/maksimyugai/odograph/issues/180): the server-side auto-logged
-    // record never reaches `serviceRecords` client state via the offline queue's sync event
-    // (that event only carries the plan card itself, not its side effect) — only a refetch
-    // triggered by re-selecting the vehicle (or, here, a reload) picks it up.
-    await authedPage.reload();
-    await authedPage.getByText(t("vehiclesHeading")).waitFor();
-    await selectVehicle(authedPage, "Planner Test Car");
+    // No reload: the new record must reach the Service screen on its own (issue #180).
     await goToView(authedPage, "service");
 
     const record = serviceRecordRow(authedPage, "Alternator replacement");

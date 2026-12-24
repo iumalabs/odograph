@@ -36,7 +36,8 @@ test.describe("top-level nav screens (spec 038)", () => {
       for (const other of others) {
         await expect(authedPage.getByText(t(other.heading), { exact: true })).toHaveCount(0);
       }
-      await expect(authedPage.getByText(t(heading), { exact: true })).toBeVisible();
+      // Settings repeats its heading inside the lazily loaded view.
+      await expect(authedPage.getByText(t(heading), { exact: true }).first()).toBeVisible();
     }
   });
 

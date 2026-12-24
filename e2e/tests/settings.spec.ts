@@ -1,9 +1,7 @@
 import { expect, test } from "../support/dev-session.ts";
-import { goToView, t } from "../support/app.ts";
+import { goToAccount, goToView, t } from "../support/app.ts";
 
-// Settings screen (spec 029) consolidates account-level controls that used to sit inline on the
-// Garage screen: currency (035), API tokens (017), and GDPR account erasure (016) — none had
-// dedicated e2e coverage before (only reachable through this one dedicated nav destination now).
+// Settings screen (spec 029): app-level preferences such as currency (035).
 test.describe("settings screen (spec 029)", () => {
   test.beforeEach(async ({ authedPage }) => {
     await goToView(authedPage, "settings");
@@ -14,6 +12,13 @@ test.describe("settings screen (spec 029)", () => {
     await expect(select).toHaveValue("USD");
     await select.selectOption("EUR");
     await expect(select).toHaveValue("EUR");
+  });
+});
+
+// API tokens and account deletion moved from Settings to the Account page (specs/058).
+test.describe("account page (spec 058)", () => {
+  test.beforeEach(async ({ authedPage }) => {
+    await goToAccount(authedPage);
   });
 
   test.describe("API tokens (spec 017)", () => {
@@ -101,8 +106,8 @@ test.describe("settings screen (spec 029)", () => {
         .click();
       await expect(authedPage.getByRole("button", { name: t("deleteAccountToggle") }))
         .toBeVisible();
-      // Still signed in — the settings screen, not the sign-out screen, is showing.
-      await expect(authedPage.getByRole("heading", { name: t("settingsScreenHeading") }))
+      // Still signed in — the account page, not the sign-out screen, is showing.
+      await expect(authedPage.getByText(t("accountCredentialsHeading"), { exact: true }))
         .toBeVisible();
     });
 

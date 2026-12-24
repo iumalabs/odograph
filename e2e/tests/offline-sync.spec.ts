@@ -1,13 +1,10 @@
 import { expect, test } from "../support/dev-session.ts";
-import { addVehicle, goToView, t, vehicleCard } from "../support/app.ts";
+import { addVehicle, goToView, rejectFirstVehicleCreate, t, vehicleCard } from "../support/app.ts";
 
-// Offline write queue (spec 020) and sync rejection review (spec 021) — no prior e2e coverage.
-// The offline/pending indicator (SyncStatusIndicator) is only rendered on the Garage screen (same
-// architectural shape as issue #179's error banner, just less severe: the rejected *count* is
-// still visible everywhere via the REVIEW nav item's badge, only the live pending/offline text
-// isn't). Rejections are reproduced deterministically two ways: the real, already-filed
-// null-Year bug (issue #178, a genuine 400) for the "it just happens" case, and a mocked route
-// for the retry-then-succeeds case.
+// Offline write queue (spec 020) and sync rejection review (spec 021). The offline/pending
+// indicator (SyncStatusIndicator) is only rendered on the Garage screen, while the rejected count
+// shows everywhere through the REVIEW nav item's badge. Rejections are mocked: the UI has no
+// input that the server reliably refuses.
 test.describe("offline write queue & sync review (specs 020, 021)", () => {
   test("a write made while offline queues and shows a pending count, then flushes once back online", async ({ authedPage }) => {
     await authedPage.context().setOffline(true);
@@ -39,10 +36,11 @@ test.describe("offline write queue & sync review (specs 020, 021)", () => {
   });
 
   test("a rejected create surfaces a review badge on the REVIEW nav item from any screen", async ({ authedPage }) => {
-    // issue #178: a blank Year reliably 400s and is never retried — a real, deterministic
-    // rejection, not a contrived one.
-    await addVehicle(authedPage, { name: "Bad Year Car", odometerUnit: "km", year: "" });
-    await expect(vehicleCard(authedPage, "Bad Year Car").getByText(t("rejectedSyncLabel")))
+    await rejectFirstVehicleCreate(authedPage);
+    await addVehicle(authedPage, { name: "Refused Car", odometerUnit: "km" });
+    await expect(
+      vehicleCard(authedPage, "Refused Car").getByText(t("rejectedSyncLabel"), { exact: true }),
+    )
       .toBeVisible();
 
     const reviewNavBadge = authedPage.locator("nav").getByText("1", { exact: true });
@@ -55,7 +53,8 @@ test.describe("offline write queue & sync review (specs 020, 021)", () => {
   });
 
   test("the review screen describes a rejected action and lets you discard it", async ({ authedPage }) => {
-    await addVehicle(authedPage, { name: "To Discard", odometerUnit: "km", year: "" });
+    await rejectFirstVehicleCreate(authedPage);
+    await addVehicle(authedPage, { name: "To Discard", odometerUnit: "km" });
     await goToView(authedPage, "review");
 
     await expect(authedPage.getByText(t("syncReviewEmpty"))).toHaveCount(0);
@@ -68,21 +67,7 @@ test.describe("offline write queue & sync review (specs 020, 021)", () => {
   });
 
   test("retrying a rejected action re-submits it, and it disappears from review once the server accepts it", async ({ authedPage }) => {
-    let attempt = 0;
-    await authedPage.route("**/api/v1/vehicles", async (route) => {
-      if (route.request().method() !== "POST") return route.continue();
-      attempt += 1;
-      if (attempt === 1) {
-        await route.fulfill({
-          status: 400,
-          contentType: "application/json",
-          body: JSON.stringify({ error: "invalid_request" }),
-        });
-      } else {
-        await route.continue();
-      }
-    });
-
+    await rejectFirstVehicleCreate(authedPage);
     await addVehicle(authedPage, { name: "Retry Car", odometerUnit: "km", year: "2021" });
     await goToView(authedPage, "review");
     await expect(authedPage.getByText(/Create vehicle.*Retry Car/)).toBeVisible();
@@ -95,7 +80,9 @@ test.describe("offline write queue & sync review (specs 020, 021)", () => {
 
     await expect(authedPage.getByText(t("syncReviewEmpty"))).toBeVisible();
     await goToView(authedPage, "garage");
-    await expect(vehicleCard(authedPage, "Retry Car").getByText(t("rejectedSyncLabel")))
+    await expect(
+      vehicleCard(authedPage, "Retry Car").getByText(t("rejectedSyncLabel"), { exact: true }),
+    )
       .toHaveCount(0);
   });
 });
