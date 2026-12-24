@@ -21,47 +21,47 @@ never a reciprocal rescale of an already-computed number.
 in both directions, produces correctly-converted (not naively-rescaled) economy figures, with
 `?unit=` omitted or matching the vehicle's native unit staying byte-identical to today.
 
-- [ ] T001 [US1] Add `convertDistance`/`convertVolume` private helpers and
+- [X] T001 [US1] Add `convertDistance`/`convertVolume` private helpers and
       `computeFuelEconomyForDisplay(nativeUnit, displayUnit, deltaDistance, volume)` to
       `src/server/db/repository.ts`, next to the existing `computeFuelEconomy` (per research.md's
       convert-then-recompute decision; reuses `computeFuelEconomy` unchanged, never a second
       formula).
-- [ ] T002 [US1] Extend `listFuelRecordsWithEconomy(db, ctx, vehicleId, displayUnit?)` in
+- [X] T002 [US1] Extend `listFuelRecordsWithEconomy(db, ctx, vehicleId, displayUnit?)` in
       `src/server/db/repository.ts` to call `computeFuelEconomyForDisplay` with
       `displayUnit ?? vehicle.odometerUnit` (depends on T001).
-- [ ] T003 [US1] Extend `computeVehicleAggregates(db, ctx, vehicleId, displayUnit?)` in
+- [X] T003 [US1] Extend `computeVehicleAggregates(db, ctx, vehicleId, displayUnit?)` in
       `src/server/db/repository.ts` to pass `displayUnit` through to its
       `listFuelRecordsWithEconomy` call, so `averageFuelEconomy` averages already-converted
       per-record values (depends on T002).
-- [ ] T004 [US1] Extend `computeFuelPreview(db, ctx, vehicleId, odometerReading, volume, cost,
+- [X] T004 [US1] Extend `computeFuelPreview(db, ctx, vehicleId, odometerReading, volume, cost,
       displayUnit?)` in `src/server/db/repository.ts` to call `computeFuelEconomyForDisplay`
       instead of `computeFuelEconomy` directly (depends on T001).
-- [ ] T005 [P] [US1] Add optional `?unit=km|mi` query parsing (400 on an unrecognized non-empty
+- [X] T005 [P] [US1] Add optional `?unit=km|mi` query parsing (400 on an unrecognized non-empty
       value, matching `EXPENSE_GROUP_BY_VALUES`'s pattern) to `GET /:vehicleId/fuel-records` in
       `src/server/routes/v1/vehicles.ts` (depends on T002).
-- [ ] T006 [P] [US1] Same `?unit=` parsing for `GET /:vehicleId/aggregates` in
+- [X] T006 [P] [US1] Same `?unit=` parsing for `GET /:vehicleId/aggregates` in
       `src/server/routes/v1/vehicles.ts` (depends on T003).
-- [ ] T007 [P] [US1] Same `?unit=` parsing for `GET /:vehicleId/fuel-preview` in
+- [X] T007 [P] [US1] Same `?unit=` parsing for `GET /:vehicleId/fuel-preview` in
       `src/server/routes/v1/vehicles.ts` (depends on T004).
-- [ ] T008 [P] [US1] Add a `unit?: DistanceUnit` param to `getVehicleAggregates` in
+- [X] T008 [P] [US1] Add a `unit?: DistanceUnit` param to `getVehicleAggregates` in
       `src/client/vehicle-aggregates.ts`, appended as `?unit=` when provided (depends on T006).
-- [ ] T009 [P] [US1] Add a `unit?: DistanceUnit` param to `listFuelRecords` and `fetchFuelPreview`
+- [X] T009 [P] [US1] Add a `unit?: DistanceUnit` param to `listFuelRecords` and `fetchFuelPreview`
       in `src/client/fuel-records.ts`, appended as `?unit=`/`&unit=` when provided (depends on
       T005, T007).
-- [ ] T010 [US1] Pass `distanceUnit` into `getVehicleAggregates(vehicle.id, distanceUnit)` in
+- [X] T010 [US1] Pass `distanceUnit` into `getVehicleAggregates(vehicle.id, distanceUnit)` in
       `src/client/components/Garage.tsx` (depends on T008).
-- [ ] T011 [US1] Pass `distanceUnit` into `getVehicleAggregates(vehicle.id, distanceUnit)` and
+- [X] T011 [US1] Pass `distanceUnit` into `getVehicleAggregates(vehicle.id, distanceUnit)` and
       `listFuelRecords(vehicle.id, distanceUnit)` in `src/client/components/DashboardView.tsx`
       (depends on T008, T009).
-- [ ] T012 [US1] Pass `distanceUnit` into `fetchFuelPreview(...)`'s new param and thread it into
+- [X] T012 [US1] Pass `distanceUnit` into `fetchFuelPreview(...)`'s new param and thread it into
       whichever call lists fuel records for the table in
       `src/client/components/FuelRecordPanel.tsx` (depends on T009).
-- [ ] T013 [US1] Extend `tests/server/vehicle-aggregates.test.ts` with `?unit=mi` cases for
+- [X] T013 [US1] Extend `tests/server/vehicle-aggregates.test.ts` with `?unit=mi` cases for
       `averageFuelEconomy` (converted mean, not a reciprocal of the native mean) and a same-unit
       case matching FR-003 (depends on T003, T006).
-- [ ] T014 [US1] Extend `tests/server/fuel-record-crud.test.ts` (or equivalent) with `?unit=mi`
+- [X] T014 [US1] Extend `tests/server/fuel-record-crud.test.ts` (or equivalent) with `?unit=mi`
       cases for `GET /fuel-records`'s per-record `fuelEconomy` (depends on T002, T005).
-- [ ] T015 [US1] Extend `tests/server/fuel-preview.test.ts` with a `?unit=mi` case for `economy`
+- [X] T015 [US1] Extend `tests/server/fuel-preview.test.ts` with a `?unit=mi` case for `economy`
       (depends on T004, T007).
 - [ ] T016 [US1] Run quickstart.md's manual verification against `deno task dev` (both the API
       calls and, if the dev server can be exercised in a browser, the four display sites) (depends

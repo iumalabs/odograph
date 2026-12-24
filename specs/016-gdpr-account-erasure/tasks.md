@@ -12,18 +12,18 @@ in this project yet — established pattern from spec 014); verified live via `d
 
 **⚠️ No user story work may start until this phase is complete.**
 
-- [ ] T001 [P] In `src/server/db/repository.ts`: add
+- [X] T001 [P] In `src/server/db/repository.ts`: add
       `listAttachmentKeysForTenant(db, ctx):
       Promise<string[]>` (all
       `service_record_attachments.r2_key` for `ctx.tenantId`, filtered directly on that table's own
       `tenant_id` column — no join needed) and
       `listAttachmentKeysForTenantFuelRecords(db, ctx): Promise<string[]>` (same, for
       `fuel_record_attachments`)
-- [ ] T002 [P] In `src/server/db/repository.ts`: add
+- [X] T002 [P] In `src/server/db/repository.ts`: add
       `deleteOutstandingMagicLinkTokensForTenant(db, ctx): Promise<void>` — deletes every
       `magic_link_tokens` row whose `email` matches any user under `ctx.tenantId` (research.md: the
       one table with no foreign key to `user_id`/`tenant_id` at all)
-- [ ] T003 In `src/server/db/repository.ts`: add
+- [X] T003 In `src/server/db/repository.ts`: add
       `deleteTenantAccount(db, tenantId):
       Promise<boolean>` — a single
       `DELETE FROM tenants WHERE id = ?`, returning whether a row existed; relies entirely on the
@@ -39,7 +39,7 @@ route wires them together.
 **Goal**: A confirmed deletion request removes every table/object listed in data-model.md, leaves a
 second tenant untouched, and the caller's session is unusable immediately afterward.
 
-- [ ] T004 [US1] In `src/server/auth/session.ts`: add `clearSessionCache(kv: KVNamespace, tokenHash:
+- [X] T004 [US1] In `src/server/auth/session.ts`: add `clearSessionCache(kv: KVNamespace, tokenHash:
       string): Promise<void>` — deletes the cache-aside KV entry directly (research.md: the existing
       `invalidateSession` silently no-ops once the `sessions` row is already gone, since it looks the
       row up first and returns early — it does not reach its own `kv.delete()` call in that case).
@@ -53,7 +53,7 @@ second tenant untouched, and the caller's session is unusable immediately afterw
       (`serializeExpiredSessionCookie()`) and its KV cache entry (`clearSessionCache`, using
       `c.get("sessionTokenHash")` already set by `tenantContext`), then return `204`. Mount at
       `/api/v1/account` in `src/server/index.ts`
-- [ ] T005 [P] [US1] Create `tests/server/account-erasure.test.ts` (core erasure section): 1. An
+- [X] T005 [P] [US1] Create `tests/server/account-erasure.test.ts` (core erasure section): 1. An
       account with a vehicle, a service record with an attachment, a fuel record with an attachment,
       and a reminder rule — confirmed deletion removes every D1 row and every R2 object (checked
       directly against storage, not only via the API). 2. An account with zero vehicles/records
@@ -79,7 +79,7 @@ through FR-007, and FR-009 are all provable.
 **Goal**: Nothing is deleted without the deliberate confirming step, both at the API contract level
 and in the real UI a person would actually use.
 
-- [ ] T006 [US2] Create `src/client/account.ts`
+- [X] T006 [US2] Create `src/client/account.ts`
       (`deleteAccount(confirmPhrase: string):
       Promise<void>`, same `jsonFetch`-wrapper shape
       as `vehicles.ts`) and `src/client/components/AccountDeletion.tsx`: a warning explaining the
@@ -87,7 +87,7 @@ and in the real UI a person would actually use.
       destructive button enables, styled per spec 008. Wire into `App.tsx` (alongside the existing
       account-management row — "Add another passkey", "Link Google account"); on success, clear
       local identity state and return to the signed-out `AuthScreen`, matching FR-007
-- [ ] T007 [P] [US2] Extend `account-erasure.test.ts` (confirmation-gate section): 1. A deletion
+- [X] T007 [P] [US2] Extend `account-erasure.test.ts` (confirmation-gate section): 1. A deletion
       request with no `confirm` field is rejected (`400`) and the account is completely unaffected —
       every row and R2 object from before the request still exists. 2. A request with a `confirm`
       value that doesn't exactly match the required phrase is rejected the same way. 3. Following
@@ -101,7 +101,7 @@ and in the real UI a person would actually use.
 
 ## Phase 4: Polish & Cross-Cutting Concerns
 
-- [ ] T008 Run `deno task check` (fmt, lint, typecheck, full test suite, repository-boundary guard)
+- [X] T008 Run `deno task check` (fmt, lint, typecheck, full test suite, repository-boundary guard)
       and fix any failures across all files touched by this feature
 - [ ] T009 Walk through quickstart.md end-to-end against `deno task dev`: seed a realistic account
       (vehicle, service/fuel records with attachments, a reminder rule, an outstanding unconsumed
