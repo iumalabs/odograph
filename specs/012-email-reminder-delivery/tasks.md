@@ -29,7 +29,7 @@ specifically prove that story's acceptance scenarios against the already-built m
 
 **Purpose**: New column this feature needs, applied locally so every later task can rely on it.
 
-- [ ] T001 Create `migrations/0011_reminder_notifications.sql` adding `last_notified_severity TEXT`
+- [X] T001 Create `migrations/0011_reminder_notifications.sql` adding `last_notified_severity TEXT`
       (nullable) to `reminder_rules` (data-model.md). Apply locally:
       `wrangler d1 migrations apply odograph-preview --local`.
 
@@ -42,20 +42,20 @@ different assertions against this same code path, so it's built once, here.
 
 **⚠️ CRITICAL**: No user story task can be verified until this phase is complete.
 
-- [ ] T002 [P] Add `isPlaceholderEmail(email: string): boolean` to `src/server/db/repository.ts` —
+- [X] T002 [P] Add `isPlaceholderEmail(email: string): boolean` to `src/server/db/repository.ts` —
       pure helper, `true` iff `email` ends with `@example.invalid` (contracts/internal.md; matches
       `src/server/routes/v1/auth/passkey.ts`'s placeholder generation exactly — comment the link
       between the two so a future rename of one doesn't silently desync from the other).
-- [ ] T003 [P] Add `findDeliverableReminderRecipient(db, tenantId): Promise<string | null>` to
+- [X] T003 [P] Add `findDeliverableReminderRecipient(db, tenantId): Promise<string | null>` to
       `src/server/db/repository.ts` (research.md Decision 3): return the tenant's `users.email` if
       not a placeholder; else the first `magic_link_identities.email` linked to that user's id; else
       `null`. Never throws.
-- [ ] T004 [P] Create `src/server/email/reminder-notification.ts` with `sendReminderDueEmail(env,
+- [X] T004 [P] Create `src/server/email/reminder-notification.ts` with `sendReminderDueEmail(env,
       input: { to, vehicleName, ruleLabel, status })` (contracts/internal.md) — mirrors
       `sendMagicLinkEmail()`'s exact shape (`FROM_ADDRESS = "auth@odograph.dev"`, plain
       string-interpolated `text`/`html`, `try`/`catch` returning `{ sent: true } | { sent: false;
       error }`, never throws).
-- [ ] T005 Extend `ReminderRule`'s type and `evaluateAllReminders` in
+- [X] T005 Extend `ReminderRule`'s type and `evaluateAllReminders` in
       `src/server/db/repository.ts` (data-model.md): add `lastNotifiedSeverity` to the type and its
       column mapping; inside the existing per-row `try`/`catch`, after computing `status`: reset
       `last_notified_severity` to `NULL` when `status` is `"on_track"`; when `status` is
@@ -105,15 +105,15 @@ drive one to "overdue"; separately, drive one to "not enough data" — assert on
 
 ### Tests for User Story 1
 
-- [ ] T006 [P] [US1] In `tests/server/reminder-rules.test.ts`'s scheduled-sweep section, using a
+- [X] T006 [P] [US1] In `tests/server/reminder-rules.test.ts`'s scheduled-sweep section, using a
       session created with an explicit non-placeholder email (see note above): a reminder whose
       status computes to `"coming_up"` on the sweep gets `last_notified_severity` set to
       `"coming_up"`, and the sweep's `notified` count increases by exactly 1 for this action.
-- [ ] T007 [P] [US1] Same file, same fixture note: a reminder whose status computes to `"overdue"`
+- [X] T007 [P] [US1] Same file, same fixture note: a reminder whose status computes to `"overdue"`
       (starting from `last_notified_severity: NULL`) gets `last_notified_severity` set to
       `"overdue"` directly (no intermediate `"coming_up"` email required first — FR-002 doesn't
       require passing through every lesser severity).
-- [ ] T008 [P] [US1] Same file, same fixture note: a reminder whose status is `"not_enough_data"`
+- [X] T008 [P] [US1] Same file, same fixture note: a reminder whose status is `"not_enough_data"`
       never gets `last_notified_severity` set and does not contribute to the sweep's `notified`
       delta (FR-004).
 
@@ -131,12 +131,12 @@ only the first run notified; same for "coming up."
 
 ### Tests for User Story 2
 
-- [ ] T009 [P] [US2] In `tests/server/reminder-rules.test.ts`, using a session with an explicit
+- [X] T009 [P] [US2] In `tests/server/reminder-rules.test.ts`, using a session with an explicit
       non-placeholder email (same fixture note as US1): a reminder already at
       `last_notified_severity: "overdue"` produces no change to `last_notified_severity` and no
       increase in the sweep's `notified` count on a second sweep run where its status is still
       `"overdue"` (FR-003).
-- [ ] T010 [P] [US2] Same file, same fixture note: a reminder already at
+- [X] T010 [P] [US2] Same file, same fixture note: a reminder already at
       `last_notified_severity: "coming_up"` produces no change and no `notified` increase on a
       second sweep run where its status is still `"coming_up"` (not yet `"overdue"`).
 
@@ -156,11 +156,11 @@ notification fires.
 
 ### Tests for User Story 3
 
-- [ ] T011 [US3] In `tests/server/reminder-rules.test.ts`, using a session with an explicit
+- [X] T011 [US3] In `tests/server/reminder-rules.test.ts`, using a session with an explicit
       non-placeholder email (same fixture note as US1): a reminder with
       `last_notified_severity: "overdue"` whose status is recomputed as `"on_track"` (e.g. after
       `markReminderRuleDone`) has `last_notified_severity` reset to `NULL` on the next sweep.
-- [ ] T012 [US3] Same file, same fixture note, continuing T011's scenario: once that same
+- [X] T012 [US3] Same file, same fixture note, continuing T011's scenario: once that same
       reminder's status later recomputes to `"coming_up"` again, it notifies again
       (`last_notified_severity` becomes `"coming_up"`, and the sweep's `notified` count increases by
       1 for this action) — proving FR-005 end-to-end, not just the reset step in isolation.
@@ -182,21 +182,21 @@ same account and confirm the next sweep does notify.
 
 ### Tests for User Story 4
 
-- [ ] T013 [P] [US4] In `tests/server/reminder-rules.test.ts`, using the existing no-body
+- [X] T013 [P] [US4] In `tests/server/reminder-rules.test.ts`, using the existing no-body
       `createSession()` helper (its default placeholder email is exactly the desired setup here,
       unlike US1-US3): a reminder rule owned by an account whose `users.email` is a placeholder and
       has no linked `magic_link_identities` row — driven to `"overdue"` — leaves
       `last_notified_severity` at `NULL`, does not increase the sweep's `notified` count, and the
       sweep raises no error (FR-008).
-- [ ] T014 [US4] Same file: in the same sweep run as T013, a second, unrelated reminder belonging to
+- [X] T014 [US4] Same file: in the same sweep run as T013, a second, unrelated reminder belonging to
       a different tenant created with an explicit non-placeholder email (US1's fixture note) still
       notifies normally — proving the placeholder skip doesn't block the rest of the sweep (FR-010,
       same per-row isolation spec 011 already established for evaluation failures).
-- [ ] T015 [US4] Same file: after linking a real `magic_link_identities` row to the T013 account
+- [X] T015 [US4] Same file: after linking a real `magic_link_identities` row to the T013 account
       (via `linkMagicLinkIdentity`), while that same reminder is still `"overdue"`, the next sweep
       run does notify (`last_notified_severity` becomes `"overdue"`) — proving FR-009's "a
       placeholder skip does not permanently suppress" requirement, not just the skip itself.
-- [ ] T016 [US4] Same file: simulate a genuine (non-placeholder-related) send failure — e.g. a
+- [X] T016 [US4] Same file: simulate a genuine (non-placeholder-related) send failure — e.g. a
       recipient resolved successfully but `sendReminderDueEmail` returns `{ sent: false, error }`
       (mockable at the module boundary, or by pointing `to` at a value the test `env.EMAIL` binding
       rejects) — and confirm the sweep's `failed` count increases by 1 for that row (not
@@ -211,9 +211,9 @@ same account and confirm the next sweep does notify.
 
 ## Phase 7: Polish & Cross-Cutting
 
-- [ ] T017 [P] Update `src/server/db/schema.sql` reference copy with `reminder_rules`'s new
+- [X] T017 [P] Update `src/server/db/schema.sql` reference copy with `reminder_rules`'s new
       `last_notified_severity` column.
-- [ ] T018 Run `deno task check` (fmt, lint, typecheck, full test suite, repository-boundary guard)
+- [X] T018 Run `deno task check` (fmt, lint, typecheck, full test suite, repository-boundary guard)
       and fix any failures across all files touched by this feature.
 - [ ] T019 Walk through quickstart.md end-to-end: apply the migration locally, confirm the column
       exists via `PRAGMA table_info`, and confirm via direct D1 query that a manually-driven

@@ -10,7 +10,7 @@ specs/015-csp-nonces). Every acceptance criterion is verified live via quickstar
 
 ## Phase 1: Setup
 
-- [ ] T001 Add `vite-plugin-pwa` to `deno.json`'s `imports` (`npm:vite-plugin-pwa@^1.3.0`), run
+- [X] T001 Add `vite-plugin-pwa` to `deno.json`'s `imports` (`npm:vite-plugin-pwa@^1.3.0`), run
       `deno install` to resolve it and its `workbox-*` sub-dependencies
 
 ---
@@ -19,14 +19,14 @@ specs/015-csp-nonces). Every acceptance criterion is verified live via quickstar
 
 **⚠️ No user story work may start until this phase is complete.**
 
-- [ ] T002 [P] Confirm `public/icons/icon-192.png`, `icon-512.png`, `icon-512-maskable.png`, and
+- [X] T002 [P] Confirm `public/icons/icon-192.png`, `icon-512.png`, `icon-512-maskable.png`, and
       `apple-touch-icon.png` exist and match research.md's "Manifest content and icon set" decision
       (already generated from `public/favicon.svg` via ImageMagick; verify presence and dimensions
       with `identify`, don't regenerate unless missing)
-- [ ] T003 [P] Create `public/manifest.webmanifest` per contracts/pwa-assets.md's exact shape
+- [X] T003 [P] Create `public/manifest.webmanifest` per contracts/pwa-assets.md's exact shape
       (`name`/`short_name: "Odograph"`, `start_url`/`scope: "/"`, `display: "standalone"`,
       `background_color`/`theme_color: "#0a0c0f"`, the three icon entries from T002)
-- [ ] T004 Extend `index.html`'s `<head>`:
+- [X] T004 Extend `index.html`'s `<head>`:
       `<link rel="manifest"
       href="/manifest.webmanifest">`,
       `<link rel="apple-touch-icon"
@@ -43,19 +43,19 @@ app's installability metadata, though nothing serves a service worker yet.
 **Goal**: A supporting browser recognizes the app as installable, and installing it opens a
 standalone window with the correct name/icon that survives platform icon-cropping.
 
-- [ ] T005 [US1] Create `src/client/sw.ts` (research.md's `injectManifest` strategy): imports
+- [X] T005 [US1] Create `src/client/sw.ts` (research.md's `injectManifest` strategy): imports
       `precacheAndRoute` from `workbox-precaching`, calls `precacheAndRoute(self.__WB_MANIFEST)`,
       and registers `self.skipWaiting()` on `install` and `clientsClaim()` (from `workbox-core`) on
       `activate` — no `NavigationRoute`, no `setDefaultHandler`, no other fetch handling of any kind
       (research.md's central constraint: the absence of navigation-handling code, not a config flag,
       is what guarantees FR-005)
-- [ ] T006 [US1] Extend `vite.config.ts`: add the `VitePWA` plugin from `vite-plugin-pwa` with
+- [X] T006 [US1] Extend `vite.config.ts`: add the `VitePWA` plugin from `vite-plugin-pwa` with
       `strategies: "injectManifest"`, `srcDir: "src/client"`, `filename: "sw.ts"`,
       `injectRegister: null` (research.md: manual registration, not plugin-injected),
       `manifest: false` (the manifest is hand-written at `public/manifest.webmanifest` per T003, not
       plugin-generated), and `injectManifest.globPatterns` scoped to the built JS/CSS/icon output
       only
-- [ ] T007 [US1] Create `src/client/pwa.ts`: a single exported function that calls
+- [X] T007 [US1] Create `src/client/pwa.ts`: a single exported function that calls
       `navigator.serviceWorker.register("/sw.js")` guarded by `"serviceWorker" in navigator`
       (older/unsupported browsers skip registration entirely rather than throwing — FR-007). Call it
       once from `src/client/main.tsx` on startup
@@ -100,7 +100,7 @@ not just designed.
 
 ## Phase 5: Polish & Cross-Cutting Concerns
 
-- [ ] T012 Run `deno task check` (fmt, lint, typecheck, full test suite, repository-boundary guard)
+- [X] T012 Run `deno task check` (fmt, lint, typecheck, full test suite, repository-boundary guard)
       and fix any failures across all files touched by this feature
 - [ ] T013 Confirm the app still works normally in an ordinary browser tab with no install/service
       worker activity at all (a browser/private-window context where

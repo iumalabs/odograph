@@ -14,7 +14,7 @@ Pre-GA checklist for Odograph, tracked against
 | M5: Reminders                 | Shipped, closed — email delivery (`#14`) and, once M7's service worker/push subscription infrastructure landed, web push delivery too (`#15`).                                                                                                                                           |
 | M6: Dashboard & aggregates    | Shipped, closed.                                                                                                                                                                                                                                                                         |
 | M7: PWA & offline sync        | Shipped, closed — all 4 issues (`#18`–`#21`: PWA installability, camera capture, offline write queue, sync rejection review). Originally deprioritized past v1.0 GA, built in a later cycle; see the updated Principle III readiness below and the "Beyond original v1.0 scope" section. |
-| M8: v1.0 launch hardening     | Shipped: CSP (`#24`), GDPR erasure (`#22`), API tokens (`#23`), i18n audit (`#25`, zero violations found). This checklist (`#26`) is the last item.                                                                                                                                      |
+| M8: v1.0 launch hardening     | Shipped: CSP (`#24`), GDPR erasure (`#22`), API tokens (`#23`), i18n audit (`#25`, zero violations found). This checklist (`#26`) was the last item.                                                                                                                                     |
 
 **Housekeeping**: issues `#6`, `#8`, and `#9` (early M1/M2 work merged before this project
 consistently closed issues via PR-linked comments) are confirmed closed as of this update — no
@@ -71,9 +71,9 @@ Cross-checked against `.specify/memory/constitution.md`:
 ## Beyond original v1.0 scope
 
 M7 was originally deferred past v1.0 GA in this checklist's earlier drafts but was in fact built in
-a later cycle before this checklist was ever signed off or tagged — so the "not in scope" framing
-this section used to carry no longer applies to anything. Since then, milestones M9–M12 (documents &
-renewal reminders, maintenance planner, quality-of-life extensions — expense analytics/PDF
+a later cycle before this checklist was signed off — so the "not in scope" framing this section used
+to carry no longer applies to anything. Since then, milestones M9–M12 (documents & renewal
+reminders, maintenance planner, quality-of-life extensions — expense analytics/PDF
 export/search/settings screen, and VIN lookup) also shipped, all beyond this checklist's original
 M1–M8 scope. This document intentionally stays scoped to the original v1.0 (M1–M8, tracked by `#26`)
 rather than being rewritten to chase the moving target of "everything shipped so far" — later
@@ -85,7 +85,9 @@ and shipped on their own terms (see `specs/`).
 All housekeeping is done, M8 is fully closed, and every constitution principle is shipped and
 verified — including III, now that M7 gives it something real to apply to. Docs cover both this
 project's own deployment and third-party self-hosting, and backup/restore is documented for anyone
-running their own instance. **v1.0 is ready to tag.** No `v1.0` (or any) git tag exists yet as of
-this update — tagging is a visible, external-facing action this checklist deliberately leaves to an
-explicit human decision rather than performing itself, same as the (now-resolved) housekeeping issue
-closures above.
+running their own instance.
+
+[v1.0.0](https://github.com/iumalabs/odograph/releases/tag/v1.0.0) was released on 2026-08-12. This
+checklist is kept as a record of that launch. For later versions, see the
+[changelog](../CHANGELOG.md). Manual checks still to be done are listed in
+[issue #336](https://github.com/iumalabs/odograph/issues/336).

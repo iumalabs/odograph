@@ -11,7 +11,7 @@ via `deno task dev`.
 
 ## Phase 1: Setup
 
-- [ ] T001 Create `migrations/0012_api_tokens.sql` per data-model.md: `api_tokens` table (`id`,
+- [X] T001 Create `migrations/0012_api_tokens.sql` per data-model.md: `api_tokens` table (`id`,
       `user_id ... ON DELETE CASCADE`, `label`, `scope CHECK (scope IN ('read', 'write'))`,
       `token_hash UNIQUE`, `created_at`, `last_used_at`, `revoked_at`) plus
       `idx_api_tokens_user_id`/`idx_api_tokens_token_hash` indexes
@@ -22,7 +22,7 @@ via `deno task dev`.
 
 **⚠️ No user story work may start until this phase is complete.**
 
-- [ ] T002 In `src/server/db/repository.ts`: add the `ApiToken` type and
+- [X] T002 In `src/server/db/repository.ts`: add the `ApiToken` type and
       `createApiToken(db, ctx, input: { label, scope, tokenHash }): Promise<ApiToken>`,
       `listApiTokens(db, ctx): Promise<ApiToken[]>` (ordered by `created_at`, never selects
       `token_hash`),
@@ -33,7 +33,7 @@ via `deno task dev`.
       `revokeApiToken(db, ctx, id):
       Promise<boolean>` (sets `revoked_at`,
       not-found-or-not-yours contract like `deleteVehicle`)
-- [ ] T003 In `src/server/middleware/tenant-context.ts`: add `tenantContextOrToken` alongside the
+- [X] T003 In `src/server/middleware/tenant-context.ts`: add `tenantContextOrToken` alongside the
       existing `tenantContext` (unchanged). Resolves a session cookie via the existing
       `resolveSession` first; if absent, parses `Authorization: Bearer <token>`, hashes it (reusing
       `session.ts`'s `sha256Hex` — export it if not already), and resolves via T002's
@@ -60,7 +60,7 @@ least one story's routing changes land.
 and write their own data through the existing resource routes — while a read-only token can read but
 not write, and no token (any scope) can manage tokens or delete the account.
 
-- [ ] T004 [US1] Create `src/server/routes/v1/tokens.ts`: `POST /` (cookie-only `tenantContext`,
+- [X] T004 [US1] Create `src/server/routes/v1/tokens.ts`: `POST /` (cookie-only `tenantContext`,
       `rateLimitBySession`) — validates `{ label: string (non-empty), scope: "read" | "write" }`,
       `400 { error: "invalid_request" }` if invalid, nothing created. On success: generates a token
       (32 random bytes, base64url, `odo_` prefix — research.md), hashes it, calls T002's
@@ -68,21 +68,21 @@ not write, and no token (any scope) can manage tokens or delete the account.
       (contracts/api.md). `GET /` (cookie-only `tenantContext`) — calls T002's `listApiTokens`,
       returns `{ tokens: ApiToken[] }`, never a plaintext or hash. Mount at `/api/v1/tokens` in
       `src/server/index.ts`
-- [ ] T005 [US1] In `src/server/routes/v1/vehicles.ts`, `service-records.ts`, `fuel-records.ts`, and
+- [X] T005 [US1] In `src/server/routes/v1/vehicles.ts`, `service-records.ts`, `fuel-records.ts`, and
       `reminder-rules.ts`: swap each file's `.use("*", tenantContext)` to
       `.use("*",
       tenantContextOrToken)` (one line per file, importing T003's new export
       instead of/alongside the existing one — research.md's file-level swap decision)
-- [ ] T006 [P] [US1] Create `src/client/api-tokens.ts`:
+- [X] T006 [P] [US1] Create `src/client/api-tokens.ts`:
       `createApiToken(label, scope):
       Promise<ApiToken & { token: string }>` and
       `listApiTokens(): Promise<ApiToken[]>` (same `jsonFetch`-wrapper shape as `vehicles.ts`)
-- [ ] T007 [US1] Create `src/client/components/ApiTokens.tsx`: a label input + read-only/read-write
+- [X] T007 [US1] Create `src/client/components/ApiTokens.tsx`: a label input + read-only/read-write
       choice + create button; on success, displays the returned plaintext token prominently with a
       copy affordance and an explicit "shown only once" warning, then shows the token list (label,
       scope, created-at) below, styled per spec 008. Wire into `App.tsx`'s existing
       account-management row
-- [ ] T008 [P] [US1] Create `tests/server/api-tokens.test.ts` (core section): 1. Creating a token
+- [X] T008 [P] [US1] Create `tests/server/api-tokens.test.ts` (core section): 1. Creating a token
       returns its plaintext once; a subsequent list call never includes it (plaintext or hash). 2. A
       read-write token used via `Authorization: Bearer` on an existing route (e.g.
       `POST
@@ -107,14 +107,14 @@ two most sensitive route groups.
 
 **Goal**: Revoking a token takes effect immediately and doesn't disturb the owner's other tokens.
 
-- [ ] T009 [US2] In `src/server/routes/v1/tokens.ts`: add `DELETE /:id` (cookie-only
+- [X] T009 [US2] In `src/server/routes/v1/tokens.ts`: add `DELETE /:id` (cookie-only
       `tenantContext`, `rateLimitBySession`) calling T002's `revokeApiToken`; `204` whether or not
       the token was already revoked (idempotent, contracts/api.md), `404` if the id doesn't exist or
       belongs to another owner
-- [ ] T010 [US2] In `src/client/api-tokens.ts`: add `revokeApiToken(id): Promise<void>`. In
+- [X] T010 [US2] In `src/client/api-tokens.ts`: add `revokeApiToken(id): Promise<void>`. In
       `ApiTokens.tsx`: add a revoke button per token row; a revoked token is shown clearly marked
       (research.md's soft-revoke decision) rather than removed from the list
-- [ ] T011 [P] [US2] Extend `api-tokens.test.ts` (revocation section): 1. A token used successfully
+- [X] T011 [P] [US2] Extend `api-tokens.test.ts` (revocation section): 1. A token used successfully
       once, then revoked, is refused on its very next use — identically to a token that was never
       issued. 2. Revoking one of an owner's several tokens leaves the others fully working. 3. A
       revoked token's list entry shows a revoked state distinguishable from an active token's
@@ -129,9 +129,9 @@ and scoped only to the token being revoked.
 **Goal**: The token list surfaces last-used information accurately enough for an owner to notice
 unexpected use.
 
-- [ ] T012 [US3] In `ApiTokens.tsx`: display each token's last-used time in the list, with an
+- [X] T012 [US3] In `ApiTokens.tsx`: display each token's last-used time in the list, with an
       explicit "never used" state when `lastUsedAt` is `null`
-- [ ] T013 [P] [US3] Extend `api-tokens.test.ts` (last-used section): 1. A newly created token's
+- [X] T013 [P] [US3] Extend `api-tokens.test.ts` (last-used section): 1. A newly created token's
       `lastUsedAt` is `null` before its first use. 2. After one successful token-authenticated
       request, `lastUsedAt` reflects that use. 3. After a second successful request, `lastUsedAt`
       updates again (not stuck at the first value)
@@ -143,11 +143,11 @@ threat model depends on is accurate and live.
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
-- [ ] T014 [P] Extend `api-tokens.test.ts` (cross-cutting section): deleting the owner's account
+- [X] T014 [P] Extend `api-tokens.test.ts` (cross-cutting section): deleting the owner's account
       (existing `DELETE /api/v1/account`, spec 016) removes every one of their tokens — confirmed
       directly against D1 storage, and a subsequent request using any of those tokens' former values
       is refused identically to a token that was never issued (FR-011/SC-006)
-- [ ] T015 Run `deno task check` (fmt, lint, typecheck, full test suite, repository-boundary guard)
+- [X] T015 Run `deno task check` (fmt, lint, typecheck, full test suite, repository-boundary guard)
       and fix any failures across all files touched by this feature
 - [ ] T016 Walk through quickstart.md end-to-end against `deno task dev`: create a read-write token,
       use it for a real read and write, create a read-only token and confirm its write is blocked,

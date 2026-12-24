@@ -95,11 +95,11 @@ feature's core Principle II/IV proof.
 
 **Goal**: Mark-done resets the rule's anchor(s) and recomputed status.
 
-- [ ] T009 [US3] Add `markReminderRuleDone(db, ctx, id)` to `repository.ts` — sets
+- [X] T009 [US3] Add `markReminderRuleDone(db, ctx, id)` to `repository.ts` — sets
       `last_done_date` to today, and (only if `interval_distance` is set) `last_done_odometer` to
       `getVehicleCurrentOdometer`'s result. Implement `POST /api/v1/reminder-rules/:id/mark-done`
       in `reminder-rules.ts` behind `rateLimitBySession`
-- [ ] T010 [P] [US3] Extend `reminder-rules.test.ts` (mark-done section): 1. Marking an overdue
+- [X] T010 [P] [US3] Extend `reminder-rules.test.ts` (mark-done section): 1. Marking an overdue
       rule done resets its status to `on_track` (or `not_enough_data` if the vehicle still has no
       odometer history for a mileage-based rule) and its `lastDoneDate`/`lastDoneOdometer` update
       accordingly. 2. Marking a different tenant's rule done is refused (`404`) and leaves it
@@ -113,13 +113,13 @@ feature's core Principle II/IV proof.
 
 **Goal**: Partial update (respecting the at-least-one-interval constraint) and delete.
 
-- [ ] T011 [US4] Add `updateReminderRule(db, ctx, id, patch)` and `deleteReminderRule(db, ctx,
+- [X] T011 [US4] Add `updateReminderRule(db, ctx, id, patch)` and `deleteReminderRule(db, ctx,
       id)` to `repository.ts` (same partial-update/delete shapes as the equivalent fuel/service
       record functions). Implement `PATCH /api/v1/reminder-rules/:id` and
       `DELETE /api/v1/reminder-rules/:id` in `reminder-rules.ts`, both behind
       `rateLimitBySession`: `PATCH` rejects (`400`) an update that would leave the rule with
       neither interval
-- [ ] T012 [P] [US4] Extend `reminder-rules.test.ts` (update/delete section): 1. Updating one
+- [X] T012 [P] [US4] Extend `reminder-rules.test.ts` (update/delete section): 1. Updating one
       field leaves every other field unchanged and recomputes status. 2. Clearing the only
       interval a rule has (without setting the other) is rejected (`400`) with no change applied.
       3. A deleted rule is unreachable from list/fetch immediately. 4. Updating or deleting a
@@ -134,14 +134,14 @@ feature's core Principle II/IV proof.
 **Goal**: The scheduled sweep runs the identical status logic across every tenant, persists a
 cache, and survives a single rule's evaluation failure.
 
-- [ ] T013 [US5] Add `evaluateAllReminders(db): Promise<{ evaluated: number; failed: number }>`
+- [X] T013 [US5] Add `evaluateAllReminders(db): Promise<{ evaluated: number; failed: number }>`
       to `repository.ts` — iterates every `reminder_rules` row across every tenant (no
       `TenantContext`, the documented exception per data-model.md), computing status via T004's
       function and writing `cached_status`/`last_evaluated_at` per row inside a per-row try/catch
       so one failure doesn't stop the rest (FR-011). Change `src/server/index.ts`'s default export
       from the bare Hono `app` to `{ fetch: app.fetch, scheduled: async (_event, env) => {
       await evaluateAllReminders(env.DB); } }` (research.md's modules-worker convention)
-- [ ] T014 [P] [US5] Extend `reminder-rules.test.ts` (scheduled section): 1. Create reminder rules
+- [X] T014 [P] [US5] Extend `reminder-rules.test.ts` (scheduled section): 1. Create reminder rules
       across multiple tenants/vehicles in varying due states; invoke the exported `scheduled`
       handler directly via `createScheduledController()` (research.md); confirm every rule's
       `cachedStatus`/`lastEvaluatedAt` (queryable directly via `env.DB`, since these fields are
@@ -157,21 +157,21 @@ cache, and survives a single rule's evaluation failure.
 
 ## Phase 8: Client UI
 
-- [ ] T015 [P] Implement `src/client/reminder-rules.ts`: thin wrapper for the 6 endpoints
+- [X] T015 [P] Implement `src/client/reminder-rules.ts`: thin wrapper for the 6 endpoints
       (`listReminderRules`, `createReminderRule`, `getReminderRule`, `updateReminderRule`,
       `deleteReminderRule`, `markDone`), mirroring `fuel-records.ts`'s exact structure and the
       `ReminderRule`/status-shape types (never including `cachedStatus`/`lastEvaluatedAt` —
       contracts/api.md)
-- [ ] T016 Create `src/client/components/ReminderRulePanel.tsx`, styled per spec 008's design
+- [X] T016 Create `src/client/components/ReminderRulePanel.tsx`, styled per spec 008's design
       system (mirrors `FuelRecordPanel.tsx`'s list/empty-state/form structure): each rule shows
       its label, interval(s), and a status badge — `var(--warn)` for `overdue`, `var(--acc)` for
       `coming_up`, `var(--dim)` for `on_track`, and a distinct "not enough data" treatment
       (matching the fuel-economy precedent, spec 009) for `not_enough_data`; a "Mark done" button
       per rule; add-rule form with label + interval fields
-- [ ] T017 Modify `src/client/App.tsx`: render `ReminderRulePanel` alongside the existing
+- [X] T017 Modify `src/client/App.tsx`: render `ReminderRulePanel` alongside the existing
       service/fuel panels for the selected vehicle, wiring the same `handle()` error-handling
       pattern already used for the other two record types
-- [ ] T018 [P] Add new i18n keys to `src/client/i18n/strings.ts` for reminder-rule UI copy
+- [X] T018 [P] Add new i18n keys to `src/client/i18n/strings.ts` for reminder-rule UI copy
       (heading, field labels, empty state, the four status labels, mark-done button) — FR-012
 
 **Checkpoint**: Reminder rules are fully usable end-to-end from the garage UI, styled consistently
@@ -179,9 +179,9 @@ with the rest of the redesigned app.
 
 ## Phase 9: Polish & Cross-Cutting
 
-- [ ] T019 [P] Update `src/server/db/schema.sql` reference copy with `reminder_rules`, including
+- [X] T019 [P] Update `src/server/db/schema.sql` reference copy with `reminder_rules`, including
       its `CHECK` constraint
-- [ ] T020 Run `deno task check` (fmt, lint, typecheck, full test suite, repository-boundary
+- [X] T020 Run `deno task check` (fmt, lint, typecheck, full test suite, repository-boundary
       guard) and fix any failures across all files touched by this feature
 - [ ] T021 Walk through quickstart.md end-to-end against `deno task dev`, including a live browser
       check of all four status states and mark-done; confirm the Cron Trigger declaration is
