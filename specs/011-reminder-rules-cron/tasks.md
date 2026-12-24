@@ -183,7 +183,7 @@ with the rest of the redesigned app.
       its `CHECK` constraint
 - [X] T020 Run `deno task check` (fmt, lint, typecheck, full test suite, repository-boundary
       guard) and fix any failures across all files touched by this feature
-- [ ] T021 Walk through quickstart.md end-to-end against `deno task dev`, including a live browser
+- [X] T021 Walk through quickstart.md end-to-end against `deno task dev`, including a live browser
       check of all four status states and mark-done; confirm the Cron Trigger declaration is
       present in `wrangler.toml`
 
