@@ -34,10 +34,11 @@ test.describe("per-vehicle dashboard & expense analytics (specs 014, 026, 037, 0
     });
 
     await goToView(authedPage, "dashboard");
-    // "Fuel" alone collides with the header's currency quick-toggle and the just-added toast —
-    // scope to `main` and match exactly, same pattern used throughout this suite.
-    await expect(authedPage.locator("main").getByText(t("expenseFuelLabel"), { exact: true }))
-      .toBeVisible();
+    // "Fuel" also labels a column of the expense breakdown, which loads later, so match the tile.
+    const fuelTile = authedPage.locator(".dashboard-stat-tile").filter({
+      has: authedPage.getByText(t("expenseFuelLabel"), { exact: true }),
+    });
+    await expect(fuelTile).toContainText("15.00");
     await expect(authedPage.getByText(t("recentActivityHeading"))).toBeVisible();
     await expect(authedPage.getByText("Oil change", { exact: true })).toBeVisible();
   });

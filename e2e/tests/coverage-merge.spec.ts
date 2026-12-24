@@ -1,36 +1,56 @@
 import { expect, test } from "@playwright/test";
-import { mergeFileStats } from "../support/coverage.ts";
+import { mapFunctionsToSources, mergeFileStats } from "../support/coverage.ts";
 
-// Regression coverage for issue #89: a source file recorded independently by
-// two different worker processes (e.g. the original attempt and its retry,
-// each a fresh worker with its own empty accumulator — see coverage.ts's
-// module doc comment) must have its hits unioned, not have one recording
-// silently discard the other's.
-test.describe("mergeFileStats (issue #89 cross-worker coverage aggregation)", () => {
+// The same source file is recorded once per test, and by a fresh worker process after every retry
+// (issue #89). A function counts as covered if any recording saw it called.
+test.describe("mergeFileStats", () => {
   test("a function hit in only one of two recordings counts as covered", () => {
-    const workerA = { total: 2, covered: 1, functionHits: [true, false] };
-    const workerB = { total: 2, covered: 1, functionHits: [false, true] };
-
-    const merged = mergeFileStats(workerA, workerB);
-
-    expect(merged).toEqual({ total: 2, covered: 2, functionHits: [true, true] });
+    expect(mergeFileStats({ "1:1": true, "5:1": false }, { "1:1": false, "5:1": true })).toEqual({
+      "1:1": true,
+      "5:1": true,
+    });
   });
 
   test("a function missed by both recordings stays uncovered", () => {
-    const workerA = { total: 3, covered: 1, functionHits: [true, false, false] };
-    const workerB = { total: 3, covered: 1, functionHits: [true, false, false] };
-
-    const merged = mergeFileStats(workerA, workerB);
-
-    expect(merged).toEqual({ total: 3, covered: 1, functionHits: [true, false, false] });
+    expect(mergeFileStats({ "1:1": true, "5:1": false }, { "1:1": true, "5:1": false })).toEqual({
+      "1:1": true,
+      "5:1": false,
+    });
   });
 
-  test("tolerates a length mismatch by treating the missing tail as not-yet-observed", () => {
-    const shorter = { total: 1, covered: 1, functionHits: [true] };
-    const longer = { total: 2, covered: 1, functionHits: [false, true] };
+  test("keeps functions that only one recording lists", () => {
+    expect(mergeFileStats({ "1:1": true }, { "5:1": false })).toEqual({
+      "1:1": true,
+      "5:1": false,
+    });
+  });
+});
 
-    const merged = mergeFileStats(shorter, longer);
+test.describe("mapFunctionsToSources", () => {
+  // Maps every position to the same column of client.tsx, except line 1, which is a dependency.
+  const map = {
+    findEntry: (line: number, column: number) => ({
+      generatedLine: line,
+      generatedColumn: column,
+      originalSource: line === 1
+        ? "../../../node_modules/react/index.js"
+        : "../../../src/client/client.tsx",
+      originalLine: line + 10,
+      originalColumn: column,
+    }),
+  };
+  const source = "aaaa\nbbbb\ncccc";
+  const at = (startOffset: number, count: number, endOffset = startOffset + 2) => ({
+    ranges: [{ startOffset, endOffset, count }],
+  });
 
-    expect(merged).toEqual({ total: 2, covered: 2, functionHits: [true, true] });
+  test("reports client functions by source position and ignores dependencies", () => {
+    const result = mapFunctionsToSources(source, [at(1, 1), at(6, 1), at(12, 0)], map);
+
+    expect([...result]).toEqual([["src/client/client.tsx", { "11:2": true, "13:3": false }]]);
+  });
+
+  test("ignores the bundle's own top-level code", () => {
+    expect(mapFunctionsToSources(source, [at(0, 1, source.length)], map).size).toBe(0);
   });
 });

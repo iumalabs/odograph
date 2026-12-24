@@ -1,16 +1,16 @@
 import { test as base } from "@playwright/test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { SourceMap } from "node:module";
 
 /**
  * Client-side code coverage for the e2e suite, via Chromium's own V8
  * coverage (CDP `page.coverage`) — not vitest/istanbul instrumentation, so
  * nothing in the root `vite.config.ts` needs to change.
  *
- * `deno task dev` (the target under test — see playwright.config.ts's
- * webServer) is a *dev* Vite server: it serves each source module at its
- * own near-original path (`/src/client/App.tsx`, transformed in place)
- * rather than a single hashed production bundle under `/assets/*.js` — the
- * hashed form is what production serves, not this suite's target.
+ * The suite runs against the built app (see playwright.config.ts's
+ * webServer), so the browser executes hashed, minified bundles under
+ * `/assets/`. The build also writes source maps, and each function's start
+ * position is mapped through them back to its file under `src/client/`.
  *
  * Metric is **function-level coverage** ("was this function called at
  * least once?"), not line/branch coverage — deliberately. V8's block-level
@@ -67,29 +67,77 @@ export const PARTIAL_DIR = `${OUTPUT_DIR}/.partial`;
 // deno-lint-ignore no-explicit-any
 type JSCoverageEntry = any;
 
-function clientRelativePath(url: string): string | null {
+const BUILD_DIR = `${process.cwd()}/../dist/client`;
+const sourceMaps = new Map<string, SourceMap | null>();
+
+/** The source map of a bundle under `/assets/`, or null for any other script. */
+function sourceMapFor(url: string): SourceMap | null {
+  let pathname: string;
   try {
-    const pathname = new URL(url).pathname;
-    const marker = "/src/client/";
-    const index = pathname.indexOf(marker);
-    if (index === -1) return null;
-    // Vite dev serves CSS as a JS module (injects a <style> tag), which V8
-    // instruments same as any other script — excluded here since "function
-    // coverage" of a CSS-injection wrapper isn't a meaningful signal.
-    if (!/\.tsx?$/.test(pathname)) return null;
-    return pathname.slice(index + 1);
+    pathname = new URL(url).pathname;
   } catch {
     return null;
   }
+  if (!/^\/assets\/[^/]+\.js$/.test(pathname)) return null;
+
+  const cached = sourceMaps.get(pathname);
+  if (cached !== undefined) return cached;
+
+  const mapPath = `${BUILD_DIR}${pathname}.map`;
+  if (!existsSync(mapPath)) {
+    throw new Error(
+      `Coverage needs source maps, but ${mapPath} is missing. ` +
+        `Build the app with "deno task build --sourcemap".`,
+    );
+  }
+  const map = new SourceMap(JSON.parse(readFileSync(mapPath, "utf8")));
+  sourceMaps.set(pathname, map);
+  return map;
 }
 
-export interface FileStats {
-  total: number;
-  covered: number;
-  // Per-function hit/miss, in encounter order — kept (not just the total/
-  // covered counts) so the Cobertura export below has something concrete to
-  // map each function onto a distinct synthetic <line>.
-  functionHits: boolean[];
+/** Whether each function was called, keyed by its `line:column` in the original source file. */
+export type FileStats = Record<string, boolean>;
+
+interface V8Function {
+  ranges: Array<{ startOffset: number; endOffset: number; count: number }>;
+}
+
+/** Maps one bundle's V8 function coverage back to the client source files it was built from. */
+export function mapFunctionsToSources(
+  source: string,
+  functions: V8Function[],
+  map: Pick<SourceMap, "findEntry">,
+): Map<string, FileStats> {
+  const lineStarts = [0];
+  for (let i = source.indexOf("\n"); i !== -1; i = source.indexOf("\n", i + 1)) {
+    lineStarts.push(i + 1);
+  }
+
+  const byFile = new Map<string, FileStats>();
+  for (const fn of functions) {
+    const range = fn.ranges[0];
+    if (!range) continue;
+    // V8 reports the script's own top-level code as a function spanning the whole script.
+    if (range.startOffset === 0 && range.endOffset >= source.length) continue;
+
+    let line = 0;
+    let end = lineStarts.length;
+    while (end - line > 1) {
+      const middle = (line + end) >> 1;
+      if (lineStarts[middle] <= range.startOffset) line = middle;
+      else end = middle;
+    }
+    const entry = map.findEntry(line, range.startOffset - lineStarts[line]);
+    if (!("originalSource" in entry)) continue;
+
+    const file = /(?:^|\/)(src\/client\/.+\.tsx?)$/.exec(entry.originalSource)?.[1];
+    if (!file) continue;
+    const stats = byFile.get(file) ?? {};
+    const key = `${entry.originalLine + 1}:${entry.originalColumn + 1}`;
+    stats[key] = Boolean(stats[key]) || range.count > 0;
+    byFile.set(file, stats);
+  }
+  return byFile;
 }
 
 interface FileRow {
@@ -166,27 +214,17 @@ ${classesXml.map((c) => c.xml).join("\n")}
 }
 
 /**
- * Unions two recordings of the same file's function hits — a function
- * counts as covered if EITHER recording saw it called. Needed because the
- * same source file gets recorded independently by every worker process
- * that happened to load it (see the module doc comment above); without
- * this, whichever worker's partial merges last would silently discard
- * every other worker's hits for files they share (virtually all of
- * them — shared components, App.tsx, etc.).
- *
- * Assumes both recordings enumerate the same file's top-level function
- * ranges in the same order (true in practice: V8 parses the same script
- * source into the same ranges every time). Defensively tolerates a length
- * mismatch by taking the longer recording's length and treating a missing
- * tail entry in the shorter one as not-yet-observed rather than throwing.
+ * Unions two recordings of the same file: a function counts as covered if
+ * either recording saw it called. Recordings can list different functions,
+ * because V8 only reports a nested function once its parent has run. The
+ * source position identifies a function across tests and worker processes.
  */
 export function mergeFileStats(a: FileStats, b: FileStats): FileStats {
-  const length = Math.max(a.functionHits.length, b.functionHits.length);
-  const functionHits: boolean[] = [];
-  for (let i = 0; i < length; i++) {
-    functionHits.push(Boolean(a.functionHits[i]) || Boolean(b.functionHits[i]));
+  const merged = { ...a };
+  for (const [position, hit] of Object.entries(b)) {
+    merged[position] = Boolean(merged[position]) || hit;
   }
-  return { total: length, covered: functionHits.filter(Boolean).length, functionHits };
+  return merged;
 }
 
 class CoverageAccumulator {
@@ -194,18 +232,10 @@ class CoverageAccumulator {
 
   add(entries: JSCoverageEntry[]): void {
     for (const entry of entries) {
-      const relPath = clientRelativePath(entry.url);
-      if (!relPath) continue;
-      const stats = this.byFile.get(relPath) ?? { total: 0, covered: 0, functionHits: [] };
-      for (const fn of entry.functions as Array<{ ranges: Array<{ count: number }> }>) {
-        const topLevel = fn.ranges[0];
-        if (!topLevel) continue;
-        stats.total += 1;
-        const hit = topLevel.count > 0;
-        if (hit) stats.covered += 1;
-        stats.functionHits.push(hit);
-      }
-      this.byFile.set(relPath, stats);
+      const map = sourceMapFor(entry.url);
+      if (!map) continue;
+      const mapped = mapFunctionsToSources(entry.source ?? "", entry.functions, map);
+      for (const [file, stats] of mapped) this.mergeFile(file, stats);
     }
   }
 
@@ -224,13 +254,13 @@ class CoverageAccumulator {
     mkdirSync(OUTPUT_DIR, { recursive: true });
 
     const rows = [...this.byFile.entries()]
-      .map(([file, s]) => ({
-        file,
-        pct: s.total === 0 ? 100 : Math.round((s.covered / s.total) * 1000) / 10,
-        covered: s.covered,
-        total: s.total,
-        functionHits: s.functionHits,
-      }))
+      .map(([file, stats]) => {
+        const functionHits = Object.values(stats);
+        const total = functionHits.length;
+        const covered = functionHits.filter(Boolean).length;
+        const pct = total === 0 ? 100 : Math.round((covered / total) * 1000) / 10;
+        return { file, pct, covered, total, functionHits };
+      })
       .sort((a, b) => a.pct - b.pct);
 
     let totalCovered = 0;
