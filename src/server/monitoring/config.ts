@@ -54,6 +54,12 @@ export function buildServerMonitoringConfig(
         response: { deny: ["set-cookie"] },
       },
     },
+    // Version 11 streams spans by default, which skips beforeSendTransaction and with it our
+    // scrubbing (issue #372). "static" keeps sending whole traces.
+    traceLifecycle: "static",
+    // One client now serves every request of an isolate, so deduplication would drop the same error
+    // when it repeats in the next request, and a recurring failure would look like a single one.
+    enableDedupe: false,
     // Telegram file and bot URLs contain credentials. Never export their traces or breadcrumbs.
     beforeBreadcrumb: (crumb) => containsTelegramData(crumb) ? null : crumb,
     beforeSendTransaction: (event) => containsTelegramData(event) ? null : scrubEvent(event),
