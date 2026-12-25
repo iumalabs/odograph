@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.23.1](https://github.com/iumalabs/odograph/compare/v1.23.0...v1.23.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **monitoring:** keep private data out of traces and errors ([#367](https://github.com/iumalabs/odograph/issues/367)) ([7f6ab5e](https://github.com/iumalabs/odograph/commit/7f6ab5e63cf94c590f8114ab968e66a50dcb80f6))
+* **monitoring:** report errors caught inside a screen ([#368](https://github.com/iumalabs/odograph/issues/368)) ([53977d2](https://github.com/iumalabs/odograph/commit/53977d2232edc1d0166faed1fe3dde575aae896f))
+
 ## [1.23.0](https://github.com/iumalabs/odograph/compare/v1.22.0...v1.23.0) (2026-12-24)
 
 
