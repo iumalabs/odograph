@@ -1,6 +1,7 @@
 import { Component, Suspense } from "react";
 import type { ErrorInfo, ReactNode } from "react";
 import { t } from "../i18n/strings";
+import { reportViewError } from "../report-view-error";
 
 type ErrorBoundaryProps = { children: ReactNode };
 type ErrorBoundaryState = { failed: boolean };
@@ -19,7 +20,10 @@ class ChunkErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryStat
     return { failed: true };
   }
 
-  componentDidCatch(_error: Error, _info: ErrorInfo) {}
+  // Every render error below ends up here too, not only failed downloads.
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    reportViewError(error, info, navigator.onLine);
+  }
 
   render() {
     if (this.state.failed) {
