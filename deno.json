@@ -1,8 +1,8 @@
 {
   "nodeModulesDir": "auto",
   "imports": {
-    "@simplewebauthn/browser": "npm:@simplewebauthn/browser@^13.3.0",
-    "@simplewebauthn/server": "npm:@simplewebauthn/server@^13.3.2",
+    "@simplewebauthn/browser": "npm:@simplewebauthn/browser@^14.2.0",
+    "@simplewebauthn/server": "npm:@simplewebauthn/server@^14.2.1",
     "hono": "npm:hono@^4.13.1",
     "jose": "npm:jose@^6.2.8",
     "react": "npm:react@^19.2.8",
