@@ -1,9 +1,6 @@
 import type { CloudflareOptions } from "@sentry/cloudflare";
 import manifest from "../../../.release-please-manifest.json";
-
-// @sentry/cloudflare doesn't export ErrorEvent directly at a stable import path usable from
-// deno.json's import map — derived from CloudflareOptions["beforeSend"] itself instead.
-type ScrubbableEvent = Parameters<NonNullable<CloudflareOptions["beforeSend"]>>[0];
+import { scrubEvent } from "../../shared/monitoring-scrub";
 
 // Sentry-protocol-compatible ingest identifier for FlightDeck's Odograph project. Not treated as a
 // protected secret — it's a write-only event-submission identifier that ships inside the client
@@ -13,31 +10,6 @@ const FLIGHTDECK_DSN = "https://fff5f0c1fbd9f8d9aef704ad1d22c0e2@flightdeck.iuma
 // Same manifest src/client/version.ts already reads — release tags on both sides always match the
 // app's own version display (FR-010), not a Cloudflare-internal version id.
 const RELEASE: string = manifest["."];
-
-/**
- * Strips anything that could carry tenant-identifying data (FR-005) from an outgoing event —
- * defense-in-depth on top of the `dataCollection` config below, which already disables cookie/body
- * collection at the source.
- */
-function scrubEvent(event: ScrubbableEvent): ScrubbableEvent {
-  if (event.request) {
-    delete event.request.cookies;
-    delete event.request.data;
-    delete event.request.env;
-    const headers = event.request.headers;
-    if (headers) {
-      for (const key of Object.keys(headers)) {
-        if (
-          key.toLowerCase() === "cookie" || key.toLowerCase() === "authorization" ||
-          key.toLowerCase() === "x-telegram-bot-api-secret-token"
-        ) {
-          delete headers[key];
-        }
-      }
-    }
-  }
-  return event;
-}
 
 export function buildServerMonitoringConfig(
   env: Env & { TELEGRAM_BOT_TOKEN?: string },
@@ -76,13 +48,15 @@ export function buildServerMonitoringConfig(
       cookies: false,
       httpBodies: [],
       httpHeaders: {
-        request: { deny: ["cookie", "authorization", "x-telegram-bot-api-secret-token"] },
+        request: {
+          deny: ["cookie", "authorization", "x-queue-owner", "x-telegram-bot-api-secret-token"],
+        },
         response: { deny: ["set-cookie"] },
       },
     },
     // Telegram file and bot URLs contain credentials. Never export their traces or breadcrumbs.
     beforeBreadcrumb: (crumb) => containsTelegramData(crumb) ? null : crumb,
-    beforeSendTransaction: (event) => containsTelegramData(event) ? null : event,
+    beforeSendTransaction: (event) => containsTelegramData(event) ? null : scrubEvent(event),
     beforeSend: (event) => containsTelegramData(event) ? null : scrubEvent(event),
   };
 }

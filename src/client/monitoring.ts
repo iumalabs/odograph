@@ -1,36 +1,12 @@
 import { browserTracingIntegration } from "@sentry/react";
 import type { BrowserOptions } from "@sentry/react";
+import { scrubEvent, scrubSpan } from "../shared/monitoring-scrub";
 import { APP_VERSION } from "./version";
-
-// @sentry/react doesn't export ErrorEvent directly at a stable import path usable from
-// deno.json's import map — derived from BrowserOptions["beforeSend"] itself instead.
-type ScrubbableEvent = Parameters<NonNullable<BrowserOptions["beforeSend"]>>[0];
 
 // Sentry-protocol-compatible ingest identifier for FlightDeck's Odograph project. Not treated as a
 // protected secret — it's a write-only event-submission identifier that ships inside the client
 // bundle by design regardless of where it's stored (specs/054-error-monitoring/research.md).
 const FLIGHTDECK_DSN = "https://fff5f0c1fbd9f8d9aef704ad1d22c0e2@flightdeck.iuma.dev/7";
-
-/**
- * Strips anything that could carry tenant-identifying data (FR-005) from an outgoing event —
- * defense-in-depth on top of the `dataCollection` config below, which already disables cookie/body
- * collection at the source.
- */
-function scrubEvent(event: ScrubbableEvent): ScrubbableEvent {
-  if (event.request) {
-    delete event.request.cookies;
-    delete event.request.data;
-    const headers = event.request.headers;
-    if (headers) {
-      for (const key of Object.keys(headers)) {
-        if (key.toLowerCase() === "cookie" || key.toLowerCase() === "authorization") {
-          delete headers[key];
-        }
-      }
-    }
-  }
-  return event;
-}
 
 export function buildClientMonitoringConfig(): BrowserOptions {
   return {
@@ -59,5 +35,7 @@ export function buildClientMonitoringConfig(): BrowserOptions {
       },
     },
     beforeSend: (event) => scrubEvent(event),
+    beforeSendTransaction: (event) => scrubEvent(event),
+    beforeSendSpan: (span) => scrubSpan(span),
   };
 }
