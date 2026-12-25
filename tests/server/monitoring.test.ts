@@ -33,8 +33,10 @@ describe("buildServerMonitoringConfig (specs/054-error-monitoring)", () => {
     expect(config.dataCollection?.cookies).toBe(false);
     expect(config.dataCollection?.httpBodies).toEqual([]);
     expect(config.dataCollection?.userInfo).toBe(false);
-    expect(config.dataCollection?.httpHeaders?.request).toEqual({
-      deny: ["cookie", "authorization", "x-queue-owner", "x-telegram-bot-api-secret-token"],
+    expect(config.dataCollection?.httpHeaders).toMatchObject({
+      request: {
+        deny: ["cookie", "authorization", "x-queue-owner", "x-telegram-bot-api-secret-token"],
+      },
     });
   });
 
@@ -89,6 +91,7 @@ describe("buildServerMonitoringConfig (specs/054-error-monitoring)", () => {
             span_id: "1",
             trace_id: "2",
             start_timestamp: 1,
+            status: "ok",
           }],
         }, {}),
       ).toBeNull();
@@ -110,8 +113,11 @@ describe("buildServerMonitoringConfig (specs/054-error-monitoring)", () => {
 // Issue #357: these run a request through the real SDK and read what it would send, because the
 // config alone looked right while traces still carried tokens and bodies.
 describe("what leaves the Worker (specs/054-error-monitoring FR-005)", () => {
+  // Shared by the tests: the SDK keeps one client, and so one transport, for all requests.
+  const sent: string[] = [];
+
   async function sentEnvelopes(path: string): Promise<string> {
-    const sent: string[] = [];
+    sent.length = 0;
     const pending: Promise<unknown>[] = [];
     const app = new Hono<{ Bindings: Env }>();
     app.post("*", async (c) => {
@@ -178,6 +184,12 @@ describe("what leaves the Worker (specs/054-error-monitoring FR-005)", () => {
     expect(sent).toContain('"exception"');
     expect(sent).toContain("Failed on /api/v1/search");
     expect(sent.match(/private-\w+/g)).toBeNull();
+  });
+
+  it("reports the same error again when the next request fails the same way", async () => {
+    for (let i = 0; i < 2; i++) {
+      expect(await sentEnvelopes("/boom")).toContain('"exception"');
+    }
   });
 
   it("cleans browser spans and breadcrumbs, including a VIN in the path", () => {

@@ -1,4 +1,4 @@
-import { browserTracingIntegration } from "@sentry/react";
+import { browserTracingIntegration, withStaticSpan } from "@sentry/react";
 import type { BrowserOptions } from "@sentry/react";
 import { scrubEvent, scrubSpan } from "../shared/monitoring-scrub";
 import { APP_VERSION } from "./version";
@@ -34,8 +34,11 @@ export function buildClientMonitoringConfig(): BrowserOptions {
         response: { deny: ["set-cookie"] },
       },
     },
+    // Version 11 streams spans by default, which skips beforeSendTransaction and with it our
+    // scrubbing (issue #372). "static" keeps sending whole traces.
+    traceLifecycle: "static",
     beforeSend: (event) => scrubEvent(event),
     beforeSendTransaction: (event) => scrubEvent(event),
-    beforeSendSpan: (span) => scrubSpan(span),
+    beforeSendSpan: withStaticSpan((span) => scrubSpan(span)),
   };
 }
