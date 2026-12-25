@@ -1,5 +1,6 @@
 {
   "nodeModulesDir": "auto",
+  "minimumDependencyAge": "P7D",
   "imports": {
     "@simplewebauthn/browser": "npm:@simplewebauthn/browser@^14.2.0",
     "@simplewebauthn/server": "npm:@simplewebauthn/server@^14.2.1",

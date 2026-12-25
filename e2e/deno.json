@@ -1,5 +1,6 @@
 {
   "nodeModulesDir": "auto",
+  "minimumDependencyAge": "P7D",
   "imports": {
     "@playwright/test": "npm:@playwright/test@^1.66.1"
   },
