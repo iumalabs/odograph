@@ -103,13 +103,13 @@ Repository/environment configuration:
 
 **Same secret name, two different values, scoped per
 [GitHub Environment](https://docs.github.com/en/actions/deployment/targeting-different-environments/using-environments-for-deployment).**
-Both `deploy-preview.yml` (every same-repo PR) and `deploy-production.yml` (every release tag) run
-fully unattended now — neither has a manual approval gate. The environment split still matters for
-secret scoping: giving the preview path a credential that can also edit the production zone's
-DNS/routes would be a needless blast-radius increase — a bug in the preview deploy step, or a
-compromised dependency in that job, would otherwise be able to reach production infrastructure it
-has no legitimate reason to touch. A job only sees the secret for the environment it declares
-(`environment: preview` / `environment: production`).
+Both `deploy-preview.yml` (every same-repo PR except Dependabot's, which get no secrets) and
+`deploy-production.yml` (every release tag) run fully unattended now — neither has a manual approval
+gate. The environment split still matters for secret scoping: giving the preview path a credential
+that can also edit the production zone's DNS/routes would be a needless blast-radius increase — a
+bug in the preview deploy step, or a compromised dependency in that job, would otherwise be able to
+reach production infrastructure it has no legitimate reason to touch. A job only sees the secret for
+the environment it declares (`environment: preview` / `environment: production`).
 
 ### `preview` environment `CLOUDFLARE_API_TOKEN` permissions
 
