@@ -136,10 +136,10 @@ verifiable).
 
 - [X] T016 Run `deno task check` (fmt, lint, typecheck, full test suite, repository-boundary guard)
       and fix any failures across all files touched by this feature
-- [ ] T017 [P] Live-verify (quickstart.md step 6): `deno task build:preview` and repeat the T010
+- [X] T017 [P] Live-verify (quickstart.md step 6): `deno task build:preview` and repeat the T010
       error triggers against that build — confirm zero corresponding issues appear in FlightDeck
       (FR-004, SC-004)
-- [ ] T018 [P] Live-verify (quickstart.md step 8): with devtools open on a production-mode build,
+- [X] T018 [P] Live-verify (quickstart.md step 8): with devtools open on a production-mode build,
       confirm the CSP header includes exactly the one new `connect-src` origin from T006 and that an
       unrelated cross-origin `fetch()` is still blocked
 - [ ] T019 Live-verify (quickstart.md step 9): ship through the existing
