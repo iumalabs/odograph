@@ -1,7 +1,7 @@
 {
   "nodeModulesDir": "auto",
   "imports": {
-    "@playwright/test": "npm:@playwright/test@^1.55.0"
+    "@playwright/test": "npm:@playwright/test@^1.66.1"
   },
   "fmt": {
     "include": ["tests/", "support/", "*.ts", "*.json"],
