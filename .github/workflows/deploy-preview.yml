@@ -16,7 +16,11 @@ jobs:
   deploy:
     # Only PRs from branches in this repo get an auto-deployed preview — a fork PR's
     # secrets exposure is a separate trust decision, not something to default to open.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    # Dependabot's runs get no Actions secrets, so the deploy could only fail (issue #370). CI still
+    # runs the same checks and the build for its PRs.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
     # The job-level `if` above already excludes fork PRs before a runner is requested,
     # so a bare deploy-tier label is safe here without the fork-safe runs-on conditional.
     runs-on: ${{ vars.RUNNER_MODE == 'hosted' && 'ubuntu-latest' || fromJSON('["self-hosted", "deploy"]') }}

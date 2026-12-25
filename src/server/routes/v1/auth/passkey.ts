@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import type {
   AuthenticationResponseJSON,
-  AuthenticatorTransportFuture,
+  AuthenticatorTransport,
   RegistrationResponseJSON,
 } from "@simplewebauthn/server";
 import {
@@ -89,7 +89,7 @@ passkeyAuth.post("/login/verify", rateLimitByIp, async (c) => {
     id: credential.id,
     publicKey: credential.publicKey as Uint8Array<ArrayBuffer>,
     counter: credential.counter,
-    transports: (credential.transports ?? undefined) as AuthenticatorTransportFuture[] | undefined,
+    transports: (credential.transports ?? undefined) as AuthenticatorTransport[] | undefined,
   });
   if (!result.verified) {
     return c.json({ error: "unauthorized" }, 401);
