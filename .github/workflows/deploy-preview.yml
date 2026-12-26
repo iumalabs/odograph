@@ -57,7 +57,7 @@ jobs:
 
       # A Worker Version, not a separate named Worker — every PR uploads a new version of the
       # single `odograph-preview` Worker, none of them promoted to serve default traffic
-      # (`wrangler versions deploy` is what would do that, and nothing in this project calls it
+      # (`cf workers deployments create` is what would do that, and nothing in this project calls it
       # for preview). --preview-alias gives a URL that's stable across every push to the same PR,
       # rather than a version-id that changes on each upload.
       - name: Upload preview version to Cloudflare Workers

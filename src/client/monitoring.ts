@@ -11,7 +11,7 @@ const FLIGHTDECK_DSN = "https://fff5f0c1fbd9f8d9aef704ad1d22c0e2@flightdeck.iuma
 export function buildClientMonitoringConfig(): BrowserOptions {
   return {
     dsn: FLIGHTDECK_DSN,
-    environment: __WRANGLER_ENV__,
+    environment: __CLOUDFLARE_ENV__,
     release: APP_VERSION,
     // Errors are never sampled (FR-001 — every unhandled error is reported); this rate is for
     // performance traces only (FR-009, spec.md Assumptions).
@@ -21,7 +21,7 @@ export function buildClientMonitoringConfig(): BrowserOptions {
     integrations: [browserTracingIntegration()],
     // FR-004: capture is a structural no-op outside production — Sentry.init() is still always
     // called (research.md), it just never sends anything when this is false.
-    enabled: __WRANGLER_ENV__ === "production",
+    enabled: __CLOUDFLARE_ENV__ === "production",
     // FR-005: no cookies, no request/response bodies, no auto-populated user info. Headers are
     // still collected (useful for triage — e.g. content-type, user-agent) but with Cookie/
     // Authorization explicitly denied on top of the SDK's own built-in sensitive-value filtering.

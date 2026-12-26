@@ -5,7 +5,7 @@ import { buildFixtureJpeg } from "./fixtures/jpeg";
 import { attachmentKey } from "../../src/server/attachments/storage";
 import { findMagicLinkTokenByEmail } from "../../src/server/db/repository";
 
-// D1 storage in @cloudflare/vitest-pool-workers is isolated per test *file*, not per `it()` — each
+// D1 storage in @cloudflare/vitest-plugin is isolated per test *file*, not per `it()` — each
 // session below gets its own tenant, so tests never observe each other's data.
 
 const REQUIRED_CONFIRMATION = "DELETE MY ACCOUNT";

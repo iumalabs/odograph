@@ -64,9 +64,9 @@ Cross-checked against `.specify/memory/constitution.md`:
       guard and this project's own CI.
 - [x] **XI. English-Only Project Artifacts** — consistent throughout.
 - [x] **XII. GitHub-Actions-Only Deployment** — enforced for `odograph.iuma.dev` itself
-      (docs/deployment.md); self-hosters use plain `wrangler` by design (docs/self-hosting.md),
-      which is a deliberately different, supported path for a different audience, not a violation of
-      this principle as it applies to _this project's own_ deployment.
+      (docs/deployment.md); self-hosters use plain `cf` by design (docs/self-hosting.md), which is a
+      deliberately different, supported path for a different audience, not a violation of this
+      principle as it applies to _this project's own_ deployment.
 
 ## Beyond original v1.0 scope
 

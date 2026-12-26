@@ -1,5 +1,5 @@
 import path from "node:path";
-import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-pool-workers";
+import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig(async () => {
@@ -15,7 +15,7 @@ export default defineConfig(async () => {
     },
     plugins: [
       cloudflareTest({
-        wrangler: { configPath: "./wrangler.toml" },
+        config: true,
         miniflare: {
           // Test-only binding so the setup file can apply migrations
           // (see tests/setup/apply-migrations.ts and tests/setup/env.d.ts).

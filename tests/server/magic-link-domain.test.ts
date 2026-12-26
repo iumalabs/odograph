@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { sendMagicLinkEmail } from "../../src/server/auth/magic-link";
 
 // odograph.dev and odograph.iuma.dev both route to the same production Worker during the domain
-// migration (wrangler.toml's env.production.routes comment). A magic-link request submitted from
+// migration (cloudflare.config.ts's production comment). A magic-link request submitted from
 // either domain must produce an email pointing at the canonical odograph.iuma.dev domain in
 // production — never back at the old one, regardless of which domain the request itself arrived
 // on. Preview/development must keep using the request's own origin unchanged, since preview has

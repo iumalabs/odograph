@@ -5,7 +5,7 @@ import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simp
 // Fixtures from `fido2-helpers` (npm, MIT) — see research.md's testing-strategy
 // decision. Two independent registration fixtures ("none" and "packed"
 // attestation) are used across tests, each with its own credential id, since
-// D1 storage in @cloudflare/vitest-pool-workers is isolated per test *file*,
+// D1 storage in @cloudflare/vitest-plugin is isolated per test *file*,
 // not per `it()` — reusing the same credential id across two tests that both
 // expect a fresh successful registration would collide on the second one.
 

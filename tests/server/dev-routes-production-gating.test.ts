@@ -4,7 +4,7 @@ import app from "../../src/server/index";
 
 // Constructs a request against the app directly with ENVIRONMENT overridden,
 // rather than relying on the pool's configured (dev) env — SELF.fetch always
-// uses the wrangler.toml-configured environment, which can't be overridden
+// uses the cloudflare.config.ts-configured environment, which can't be overridden
 // per test. Covers both non-development environments (allow-list gating,
 // security audit finding 2026-08-13: "preview" was previously reachable
 // because the original check only denied "production" by name).

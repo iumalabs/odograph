@@ -67,7 +67,7 @@ export const PARTIAL_DIR = `${OUTPUT_DIR}/.partial`;
 // deno-lint-ignore no-explicit-any
 type JSCoverageEntry = any;
 
-const BUILD_DIR = `${process.cwd()}/../dist/client`;
+const BUILD_DIR = `${process.cwd()}/../.cloudflare/output/v1/workers/default/assets`;
 const sourceMaps = new Map<string, SourceMap | null>();
 
 /** The source map of a bundle under `/assets/`, or null for any other script. */
