@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.23.2](https://github.com/iumalabs/odograph/compare/v1.23.1...v1.23.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **monitoring:** upload browser source maps to FlightDeck ([#383](https://github.com/iumalabs/odograph/issues/383)) ([45830a9](https://github.com/iumalabs/odograph/commit/45830a9d75f7e6ff9e076ca0b8232094f8301763))
+
 ## [1.23.1](https://github.com/iumalabs/odograph/compare/v1.23.0...v1.23.1) (2026-12-25)
 
 
