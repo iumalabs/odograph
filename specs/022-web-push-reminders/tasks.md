@@ -82,6 +82,9 @@ notification opens the app.
       denied permission is shown clearly, not silently treated as enabled; a due reminder produces a
       push notification with the app closed; clicking it opens the app; a repeat sweep with nothing
       changed sends no duplicate
+      **Partly checked (2026-12-26):** everything passed locally with real delivery through Google's
+      push service, except the browser's own permission prompt and the click on a notification.
+      Those need a real device.
 
 **Checkpoint**: The core promise of this feature works end to end for a single device (SC-001,
 SC-004). This is the MVP.
@@ -96,7 +99,7 @@ affecting email or any other device.
 - [X] T015 [US2] Extend `src/client/push.ts`/`PushNotifications.tsx`: an "unsubscribe" action that
       calls the browser's `PushSubscription.unsubscribe()` and `DELETE /api/v1/push/subscriptions`
       with the same endpoint, then reflects the toggle back to "disabled"
-- [ ] T016 [US2] Live-verify (quickstart.md step 7): disabling stops delivery to that device on the
+- [x] T016 [US2] Live-verify (quickstart.md step 7): disabling stops delivery to that device on the
       next sweep while email and any other opted-in device are unaffected
 
 **Checkpoint**: Push is a real, reversible opt-in, not a one-way commitment (SC-003).
@@ -109,7 +112,7 @@ affecting email or any other device.
 than one device — no new implementation, only verification, same precedent as several earlier
 features' later stories (e.g. specs/018's User Story 2).
 
-- [ ] T017 [US3] Live-verify (quickstart.md step 6): opting in from two devices for the same account
+- [x] T017 [US3] Live-verify (quickstart.md step 6): opting in from two devices for the same account
       and triggering a due reminder notifies both; disabling one afterward doesn't affect the other
 
 **Checkpoint**: SC-002 confirmed live — the per-subscription loop from T008 was never single-device
@@ -121,9 +124,9 @@ in the first place, this just proves it.
 
 - [X] T018 Run `deno task check` (fmt, lint, typecheck, full test suite, repository-boundary guard)
       and fix any failures across all files touched by this feature
-- [ ] T019 [P] Live-verify (quickstart.md step 8): a dead subscription is pruned on its next sweep
+- [x] T019 [P] Live-verify (quickstart.md step 8): a dead subscription is pruned on its next sweep
       without erroring, and re-opting-in afterward produces a fresh row rather than a duplicate
-- [ ] T020 [P] Regression: confirm existing email reminder delivery (specs/012) is unaffected —
+- [x] T020 [P] Regression: confirm existing email reminder delivery (specs/012) is unaffected —
       full existing test suite passes, and a live sweep still sends email exactly as before for a
       user with no push subscriptions
 - [ ] T021 [P] Confirm quickstart.md's one-time VAPID key setup steps are accurate by actually

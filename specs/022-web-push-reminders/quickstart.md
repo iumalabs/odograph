@@ -13,11 +13,13 @@ per environment (preview and production separately):
 
 ```sh
 deno run -A scripts/generate-vapid-keys.ts
-wrangler secret put VAPID_PUBLIC_KEY --env preview
-wrangler secret put VAPID_PRIVATE_KEY --env preview
+deno run -A npm:cf workers secrets update VAPID_PUBLIC_KEY --worker odograph-preview --type secret_text --text "<value>"
+deno run -A npm:cf workers secrets update VAPID_PRIVATE_KEY --worker odograph-preview --type secret_text --text "<value>"
 ```
 
-(Repeat for `--env production` with its own keypair, or reuse the same pair across environments —
+For local development, put both values in `.dev.vars` (gitignored).
+
+(Repeat for production, `--worker odograph`, with its own keypair, or reuse the same pair across environments —
 either is fine, VAPID keys aren't environment-sensitive the way session secrets are.)
 
 ## Manual walkthrough
@@ -31,8 +33,8 @@ either is fine, VAPID keys aren't environment-sensitive the way session secrets 
    available, not a silent no-op or a false "enabled" state.
 4. **Receive a notification**: with a reminder that's currently due (or about to be, per
    specs/011's own test setup), trigger the same scheduled sweep specs/012's quickstart already
-   uses to test email (`wrangler dev`'s scheduled-event trigger, or the equivalent CI/local method
-   already documented for testing the Cron Trigger). Confirm a push notification arrives even with
+   uses to test email (locally: `curl http://localhost:<port>/cdn-cgi/local/scheduled` while
+   `deno task preview` runs). Confirm a push notification arrives even with
    the app's tab closed, and that clicking it opens the app.
 5. **No duplicate on next sweep**: trigger the sweep again with nothing changed. Confirm no second
    notification arrives for the same reminder/severity (SC-004).
