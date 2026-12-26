@@ -434,6 +434,7 @@ export function DocumentPanel(props: DocumentPanelProps) {
                       {uploadTargetId === document.id && (
                         <input
                           type="file"
+                          aria-label={t("attachmentUploadLabel")}
                           onChange={async (event) => {
                             const file = event.target.files?.[0];
                             if (!file) return;
@@ -470,6 +471,7 @@ export function DocumentPanel(props: DocumentPanelProps) {
                       {cameraTargetId === document.id && (
                         <input
                           type="file"
+                          aria-label={t("takePhotoLabel")}
                           accept="image/*"
                           capture="environment"
                           onChange={async (event) => {
