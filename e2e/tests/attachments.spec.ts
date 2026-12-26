@@ -1,5 +1,6 @@
+import { devices } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { expect, test } from "../support/dev-session.ts";
+import { bootstrapDevSession, expect, test } from "../support/dev-session.ts";
 import {
   addFuelRecord,
   addServiceRecord,
@@ -46,7 +47,7 @@ test.describe("attachment validation (specs 007, 009, constitution Principle V)"
     await addServiceRecord(authedPage, { date: "2026-06-01", description: "Brake inspection" });
     const row = serviceRecordRow(authedPage, "Brake inspection");
     await row.getByRole("button", { name: t("attachmentUploadLabel") }).click();
-    await row.locator('input[type="file"]').setInputFiles({
+    await row.getByLabel(t("attachmentUploadLabel")).setInputFiles({
       name: "not-a-file.png",
       mimeType: "image/png",
       buffer: NOT_A_REAL_FILE,
@@ -64,7 +65,7 @@ test.describe("attachment validation (specs 007, 009, constitution Principle V)"
     const row = serviceRecordRow(authedPage, "Timing belt");
     await rejectAsTooLarge(authedPage);
     await row.getByRole("button", { name: t("attachmentUploadLabel") }).click();
-    await row.locator('input[type="file"]').setInputFiles({
+    await row.getByLabel(t("attachmentUploadLabel")).setInputFiles({
       name: "huge.png",
       mimeType: "image/png",
       buffer: OVERSIZED_PNG,
@@ -86,7 +87,7 @@ test.describe("attachment validation (specs 007, 009, constitution Principle V)"
     });
     const row = fuelRecordRow(authedPage, "1000");
     await row.getByRole("button", { name: t("attachmentUploadLabel") }).click();
-    await row.locator('input[type="file"]').setInputFiles({
+    await row.getByLabel(t("attachmentUploadLabel")).setInputFiles({
       name: "not-a-file.png",
       mimeType: "image/png",
       buffer: NOT_A_REAL_FILE,
@@ -109,7 +110,7 @@ test.describe("attachment validation (specs 007, 009, constitution Principle V)"
     const row = fuelRecordRow(authedPage, "1000");
     await rejectAsTooLarge(authedPage);
     await row.getByRole("button", { name: t("attachmentUploadLabel") }).click();
-    await row.locator('input[type="file"]').setInputFiles({
+    await row.getByLabel(t("attachmentUploadLabel")).setInputFiles({
       name: "huge.png",
       mimeType: "image/png",
       buffer: OVERSIZED_PNG,
@@ -118,4 +119,44 @@ test.describe("attachment validation (specs 007, 009, constitution Principle V)"
     await expect(authedPage.getByRole("alert")).toHaveText(t("attachmentTooLargeError"));
     await expect(row.getByText(/KB$/)).toHaveCount(0);
   });
+});
+
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+// "Take Photo" is offered on touch devices only (issue #251), so these tests emulate a phone. The
+// camera app itself can only be checked on a real one.
+test.describe("Take Photo on a phone (spec 019)", () => {
+  for (const kind of ["service", "fuel"] as const) {
+    test(`a ${kind} record attaches a captured photo`, async ({ browser }) => {
+      const { defaultBrowserType: _, ...phone } = devices["Pixel 7"];
+      const context = await browser.newContext({ ...phone, serviceWorkers: "block" });
+      await bootstrapDevSession(context);
+      const page = await context.newPage();
+      await page.goto("/");
+      await page.getByText(t("vehiclesHeading")).waitFor();
+      await addVehicle(page, { name: "Camera Car", odometerUnit: "km" });
+      await selectVehicle(page, "Camera Car");
+      await goToView(page, kind);
+      if (kind === "service") {
+        await addServiceRecord(page, { date: "2026-06-01", description: "Oil change" });
+      } else {
+        await addFuelRecord(page, { date: "2026-06-01", odometer: "1000", volume: "10", cost: "15" });
+      }
+      const row = kind === "service"
+        ? serviceRecordRow(page, "Oil change")
+        : fuelRecordRow(page, "1000");
+
+      await row.getByRole("button", { name: t("takePhotoLabel") }).click();
+      const input = row.getByLabel(t("takePhotoLabel"));
+      await expect(input).toHaveAttribute("capture", "environment");
+      await input.setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: PNG });
+
+      await expect(row.getByText(`${t("uploadAttachment")} ✓`)).toBeVisible();
+      await expect(page.getByRole("alert")).toHaveCount(0);
+      await context.close();
+    });
+  }
 });

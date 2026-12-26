@@ -535,6 +535,7 @@ export function ServiceRecordPanel(props: ServiceRecordPanelProps) {
                       {uploadTargetId === record.id && (
                         <input
                           type="file"
+                          aria-label={t("attachmentUploadLabel")}
                           onChange={async (event) => {
                             const file = event.target.files?.[0];
                             if (!file) return;
@@ -571,6 +572,7 @@ export function ServiceRecordPanel(props: ServiceRecordPanelProps) {
                       {cameraTargetId === record.id && (
                         <input
                           type="file"
+                          aria-label={t("takePhotoLabel")}
                           accept="image/*"
                           capture="environment"
                           onChange={async (event) => {

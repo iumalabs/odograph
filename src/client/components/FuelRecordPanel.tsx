@@ -619,6 +619,7 @@ export function FuelRecordPanel(props: FuelRecordPanelProps) {
                       {uploadTargetId === record.id && (
                         <input
                           type="file"
+                          aria-label={t("attachmentUploadLabel")}
                           onChange={async (event) => {
                             const file = event.target.files?.[0];
                             if (!file) return;
@@ -655,6 +656,7 @@ export function FuelRecordPanel(props: FuelRecordPanelProps) {
                       {cameraTargetId === record.id && (
                         <input
                           type="file"
+                          aria-label={t("takePhotoLabel")}
                           accept="image/*"
                           capture="environment"
                           onChange={async (event) => {
