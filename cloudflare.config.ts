@@ -38,6 +38,23 @@ const environments = {
   },
 };
 
+// Optional: each one switches a feature on, and the app works without it. Declared for local
+// development only, where a value reaches the Worker from .dev.vars only if it is declared here. In
+// a deployed environment a declared secret is required, so a deploy without it would be rejected.
+// Secrets that are already set there stay as they are.
+const localSecrets = {
+  GOOGLE_CLIENT_ID: bindings.secret(),
+  GOOGLE_CLIENT_SECRET: bindings.secret(),
+  CLOUDFLARE_ACCESS_TEAM_DOMAIN: bindings.secret(),
+  CLOUDFLARE_ACCESS_CLIENT_ID: bindings.secret(),
+  CLOUDFLARE_ACCESS_CLIENT_SECRET: bindings.secret(),
+  VAPID_PUBLIC_KEY: bindings.secret(),
+  VAPID_PRIVATE_KEY: bindings.secret(),
+  TELEGRAM_BOT_NAME: bindings.secret(),
+  TELEGRAM_BOT_TOKEN: bindings.secret(),
+  TELEGRAM_WEBHOOK_SECRET: bindings.secret(),
+};
+
 export default defineConfig(({ mode }) => {
   const environment = mode === "prod"
     ? "production"
@@ -73,6 +90,7 @@ export default defineConfig(({ mode }) => {
         SESSION_CACHE: bindings.kv({ id: sessionCache }),
         EMAIL: bindings.sendEmail(),
         ATTACHMENTS: bindings.r2({ name: attachments }),
+        ...(mode === "development" ? localSecrets : {}),
       },
     },
   };
