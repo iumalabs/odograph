@@ -4,7 +4,7 @@
   "imports": {
     "@simplewebauthn/browser": "npm:@simplewebauthn/browser@^14.2.0",
     "@simplewebauthn/server": "npm:@simplewebauthn/server@^14.2.1",
-    "hono": "npm:hono@^4.13.1",
+    "hono": "npm:hono@^5.0.3",
     "jose": "npm:jose@^6.3.1",
     "react": "npm:react@^19.3.1",
     "react-dom": "npm:react-dom@^19.3.1",
