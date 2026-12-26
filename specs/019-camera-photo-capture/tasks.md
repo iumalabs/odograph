@@ -61,9 +61,11 @@ existing attachment flow.
 **Goal**: Confirm the same markup Phase 3 already ships (`capture="environment"` is a hint, not a
 requirement — unsupported browsers ignore it) degrades to the standard photo picker with no dead end.
 
-- [ ] T006 [US2] Live-verify on a desktop browser (quickstart.md step 4): confirm "Take Photo" opens
+- [x] T006 [US2] Live-verify on a desktop browser (quickstart.md step 4): confirm "Take Photo" opens
       a standard file/photo picker for both a service record and a fuel record, and that selecting an
       existing image uploads and attaches it identically to the existing "Choose File" control
+      **Note (2026-12-26):** issue #251 later hid "Take Photo" on devices without a touchscreen. The
+      check confirmed that a desktop shows only the regular control and that it works.
 
 **Checkpoint**: "Take Photo" never dead-ends on a camera-less device (SC-003) — no new code was
 needed for this story; it verifies a guarantee the platform itself provides for the control Phase 3
@@ -91,7 +93,7 @@ single generic error message.
       with the mapped message
 - [X] T011 [US3] Apply the same change to `handleUploadFuelAttachment` in `src/client/App.tsx`
       (mirrors T010, same file — sequenced after T010, not parallel)
-- [ ] T012 [US3] Live-verify (quickstart.md steps 5-6): attempt an oversized upload and an
+- [x] T012 [US3] Live-verify (quickstart.md steps 5-6): attempt an oversized upload and an
       unsupported-format upload for both record types, confirm each shows its specific message, not
       the generic one
 
@@ -103,9 +105,9 @@ single generic error message.
 
 - [X] T013 Run `deno task check` (fmt, lint, typecheck, full test suite, repository-boundary guard)
       and fix any failures across all files touched by this feature
-- [ ] T014 [P] Accessibility live-verify (quickstart.md step 7): confirm both new "Take Photo"
+- [x] T014 [P] Accessibility live-verify (quickstart.md step 7): confirm both new "Take Photo"
       controls are keyboard-reachable and activatable, and expose a real accessible name (FR-008)
-- [ ] T015 [P] Confirm the existing "Choose File" / "Attach a photo or receipt" flow is unchanged and
+- [x] T015 [P] Confirm the existing "Choose File" / "Attach a photo or receipt" flow is unchanged and
       still works for both record types (no regression to the pre-existing upload path)
 
 ## Dependencies
