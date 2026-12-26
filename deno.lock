@@ -1,18 +1,18 @@
 {
   "version": "5",
   "specifiers": {
-    "npm:@cloudflare/vite-plugin@^1.51.3": "1.51.3_vite@8.4.4__@types+node@26.6.12__esbuild@0.28.2_wrangler@4.121.0_@types+node@26.6.12",
+    "npm:@cloudflare/vite-plugin@^1.51.3": "1.51.3_vite@8.4.4__@types+node@26.6.12__esbuild@0.28.1_wrangler@4.121.0_@types+node@26.6.12",
     "npm:@cloudflare/vitest-pool-workers@0.23": "0.23.0_vitest@4.1.10__@types+node@26.6.12__vite@8.4.4___@types+node@26.6.12___esbuild@0.28.1__esbuild@0.28.1_vite@8.4.4__@types+node@26.6.12__esbuild@0.28.1",
     "npm:@fontsource/jetbrains-mono@^5.3.1": "5.3.1",
     "npm:@fontsource/onest@^5.3.2": "5.3.2",
-    "npm:@sentry/cloudflare@^11.28.0": "11.28.0_vite@8.4.4__@types+node@26.6.12__esbuild@0.28.2_wrangler@4.176.0__vite@8.4.4___@types+node@26.6.12___esbuild@0.28.2_@types+node@26.6.12",
+    "npm:@sentry/cloudflare@^11.28.0": "11.28.0_vite@8.4.4__@types+node@26.6.12__esbuild@0.28.1_wrangler@4.176.0__vite@8.4.4___@types+node@26.6.12___esbuild@0.28.2_@types+node@26.6.12",
     "npm:@sentry/react@^11.28.0": "11.28.0_react@19.3.1",
     "npm:@simplewebauthn/browser@^14.2.0": "14.2.0",
     "npm:@simplewebauthn/server@^14.2.1": "14.2.1",
     "npm:@types/node@^26.6.12": "26.6.12",
     "npm:@types/react-dom@^19.3.0": "19.3.0_@types+react@19.3.4",
     "npm:@types/react@^19.3.4": "19.3.4",
-    "npm:@vitejs/plugin-react@^5.2.0": "5.2.0_vite@8.4.4__@types+node@26.6.12__esbuild@0.28.2_@types+node@26.6.12",
+    "npm:@vitejs/plugin-react@^6.3.1": "6.3.1_vite@8.4.4__@types+node@26.6.12__esbuild@0.28.1_@types+node@26.6.12",
     "npm:fido2-helpers@^1.7.2": "1.7.2",
     "npm:hono@^5.0.3": "5.0.3",
     "npm:idb@^8.0.4": "8.0.4",
@@ -21,8 +21,8 @@
     "npm:react-dom@^19.3.1": "19.3.1_react@19.3.1",
     "npm:react@^19.3.1": "19.3.1",
     "npm:typescript@^7.1.2": "7.1.2",
-    "npm:vite-plugin-pwa@2": "2.0.0_vite@8.4.4__@types+node@26.6.12__esbuild@0.28.2_@types+node@26.6.12",
-    "npm:vite@^8.4.4": "8.4.4_@types+node@26.6.12_esbuild@0.28.2",
+    "npm:vite-plugin-pwa@2": "2.0.0_vite@8.4.4__@types+node@26.6.12__esbuild@0.28.1_@types+node@26.6.12",
+    "npm:vite@^8.4.4": "8.4.4_@types+node@26.6.12_esbuild@0.28.1",
     "npm:vitest@^4.1.10": "4.1.10_@opentelemetry+api@1.10.0_@types+node@26.6.12_vite@8.4.4__@types+node@26.6.12__esbuild@0.28.2_esbuild@0.28.2",
     "npm:web-push-browser@^1.4.2": "1.4.2",
     "npm:workbox-core@^7.4.1": "7.4.1",
@@ -50,18 +50,10 @@
     "@babel/compat-data@7.29.17": {
       "integrity": "sha512-pC/HCNB1loXYCLB9S7FDieWKJiXH8LJTUGFvVAm+7hWUKBjL07EcvVITNH9KlXdS/TTSbChZHZCYx/yag6LbRw=="
     },
-    "@babel/core@7.29.21": {
-      "integrity": "sha512-WD4kaNmOSQGaxkOK22xRSuTBuiMmzUkyikrdDB7chb6WGJjhK+WGoKDWzZYMP7cq7/NLKLhRILEjkS04CgDSxg==",
+    "@babel/core@7.29.7": {
+      "integrity": "sha512-RgHBCvtjbOK2gXSNBNIkNoEc9qoVEtau3hj8gEqKQuL3HZAibKarWFEI3Lfm6EYKkLalOh8eSrj9b+ch9H/VBA==",
       "dependencies": [
-        "@babel/code-frame",
-        "@babel/generator",
-        "@babel/helper-compilation-targets",
-        "@babel/helper-module-transforms@7.29.20_@babel+core@7.29.21",
         "@babel/helpers",
-        "@babel/parser",
-        "@babel/template",
-        "@babel/traverse",
-        "@babel/types",
         "@jridgewell/remapping",
         "convert-source-map",
         "debug",
@@ -99,6 +91,7 @@
     "@babel/helper-create-class-features-plugin@7.29.20_@babel+core@7.29.7": {
       "integrity": "sha512-ei3VKQnLH30xusR3fDcpp3/jbaEibzwOIiJPrCT+nQHAQuWQVrTnrWhJMDPjO5eE3YM5wFnSJaBKBgAmTo4ZEA==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-annotate-as-pure",
         "@babel/helper-member-expression-to-functions",
         "@babel/helper-optimise-call-expression",
@@ -111,6 +104,7 @@
     "@babel/helper-create-regexp-features-plugin@7.29.20_@babel+core@7.29.7": {
       "integrity": "sha512-VV8kHpBHYpG7NivtWcr5dOz9QwBjWACcxYV0/LWP56PMU3TWl2w2h121ExKnEHKQuA5mov5cuEWlYOg1tEC9Aw==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-annotate-as-pure",
         "regexpu-core",
         "semver@6.3.1"
@@ -119,6 +113,7 @@
     "@babel/helper-define-polyfill-provider@0.6.8_@babel+core@7.29.7": {
       "integrity": "sha512-47UwBLPpQi1NoWzLuHNjRoHlYXMwIJoBf7MFou6viC/sIHWYygpvr0B6IAyh5sBdA2nr2LPIRww8lfaUVQINBA==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-compilation-targets",
         "@babel/helper-plugin-utils",
         "debug",
@@ -144,18 +139,10 @@
         "@babel/types"
       ]
     },
-    "@babel/helper-module-transforms@7.29.20_@babel+core@7.29.21": {
-      "integrity": "sha512-rKaxCI9DAri2gcz+ha+Ck14stgOhrMtJ6GDbh5I2J21YjaR6pjlRG3hCrTmXk0NVmcDJXH0OYQgPanW3k9SI9A==",
-      "dependencies": [
-        "@babel/core",
-        "@babel/helper-module-imports",
-        "@babel/helper-validator-identifier",
-        "@babel/traverse"
-      ]
-    },
     "@babel/helper-module-transforms@7.29.20_@babel+core@7.29.7": {
       "integrity": "sha512-rKaxCI9DAri2gcz+ha+Ck14stgOhrMtJ6GDbh5I2J21YjaR6pjlRG3hCrTmXk0NVmcDJXH0OYQgPanW3k9SI9A==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-module-imports",
         "@babel/helper-validator-identifier",
         "@babel/traverse"
@@ -173,6 +160,7 @@
     "@babel/helper-remap-async-to-generator@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-F9ozmdIK2VONOv/sGnx7hVvA/bEUHMxSnoeaBN/E3FjZ7PnrUqJx7jnRH8qtqvw4mj37qpex00Fc0Bcu1C4RiQ==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-annotate-as-pure",
         "@babel/helper-wrap-function",
         "@babel/traverse"
@@ -181,6 +169,7 @@
     "@babel/helper-replace-supers@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-yFmWa/3E81mCG9aHvkgfgnEncEM7QrpYwl5HawGN1ZbJ0n7UgegbcVYZRB+YJraRVAxhsrgqVQXjjnojdumcSw==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-member-expression-to-functions",
         "@babel/helper-optimise-call-expression",
         "@babel/traverse"
@@ -210,12 +199,8 @@
         "@babel/types"
       ]
     },
-    "@babel/helpers@7.29.20": {
-      "integrity": "sha512-4XQ2h72x+yjcaUL1YSrHhd/OOzR5AKC6eIVS1goz1/4oGAMzRAyAiHPUKzHPmia/HWVna43J4IC148e6jEMIUg==",
-      "dependencies": [
-        "@babel/template",
-        "@babel/types"
-      ]
+    "@babel/helpers@7.29.7": {
+      "integrity": "sha512-1k2lAGRMfHTcwuNYcCNUmaUffmQv8KWMfh2iJUUeRlwlwH4FdNG7mfPI10NPfLHJFThE4Tyr4mv7kTNZOiPuBg=="
     },
     "@babel/parser@7.29.21": {
       "integrity": "sha512-PBD4t1z/yythmTKxpfqMBzoILri96GfWiGk/oB9N6D9dRdX+8MRgv7SWuS2JKGMgqzPv8OmCRjQndxa0y9km7Q==",
@@ -227,6 +212,7 @@
     "@babel/plugin-bugfix-firefox-class-in-computed-class-key@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-8jtzP+p4ixtQbd+yP3SYJ/T9ocGeUdgf0ZowzozebM3IEdk8iXNMcJfPUv15y3QyD0iE3kjrw8PmuNBZ0wLqZw==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils",
         "@babel/traverse"
       ]
@@ -234,18 +220,21 @@
     "@babel/plugin-bugfix-safari-class-field-initializer-scope@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-bOG06fJnQdsoc0L2eQQQl7NZpuqjMrifAvf2/3RSqzh0pNg6fJYqSowZMfLAxMs6K/LqEy5r5VB/Shfo6GtRxA==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils"
       ]
     },
     "@babel/plugin-bugfix-safari-id-destructuring-collision-in-function-expression@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-PSl5Q1XxtW8y4zuxEqBHU2HzWGJTTlglJVk9RWwUtduKUtX5l8tDiBT06oGhar0WW/3hgdRmc3LbBiEXHPGyUw==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils"
       ]
     },
     "@babel/plugin-bugfix-safari-rest-destructuring-rhs-array@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-DNah44OKcoypJTyIeYM0yAYX/DToo16e2rj0bjGwcf4Kelv8XFG/GQWhWGhN/m6gp11v8GrnOQ4UiUxbOvJlMQ==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils",
         "@babel/helper-skip-transparent-expression-wrappers"
       ]
@@ -253,6 +242,7 @@
     "@babel/plugin-bugfix-v8-spread-parameters-in-optional-chaining@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-o8zNqHKXc467fbxtLPEnEFZedQtD5zx/UEClyg3X4G5FHrquHBcFdeUC3SlGT9b9H7Ld9yd4vR4xLbFoiMQGhg==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils",
         "@babel/helper-skip-transparent-expression-wrappers",
         "@babel/plugin-transform-optional-chaining"
@@ -261,28 +251,35 @@
     "@babel/plugin-bugfix-v8-static-class-fields-redefine-readonly@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-Ok8XJAVmprYl4HyIz+JZqaJrX3NHN2QrDScujOqz1F5wav8DnJ7Qyl0BnNGI59g94S30hLW9TrE3BaIKgd5mEg==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils",
         "@babel/traverse"
       ]
     },
     "@babel/plugin-proposal-private-property-in-object@7.21.0-placeholder-for-preset-env.2_@babel+core@7.29.7": {
-      "integrity": "sha512-SOSkfJDddaM7mak6cPEpswyTRnuRltl429hMraQEglW+OkovnCzsiszTmsrlY//qLFjCpQDFRvjdm2wA5pPm9w=="
+      "integrity": "sha512-SOSkfJDddaM7mak6cPEpswyTRnuRltl429hMraQEglW+OkovnCzsiszTmsrlY//qLFjCpQDFRvjdm2wA5pPm9w==",
+      "dependencies": [
+        "@babel/core"
+      ]
     },
     "@babel/plugin-syntax-import-assertions@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-UA1lZTaghMx8HgkcLTkpFodJFWEbl3ICWQNNTJOFM9gFv2jxZFwLrhSYja+NS6sFY5jozkLpkcQFBcUlzJciXw==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils"
       ]
     },
     "@babel/plugin-syntax-import-attributes@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-LAVq6GOC7+6LSgVP+aPFAyDtqb90dMNdxkAR1y6jG3rP9LTmX4BIshEDV4o4CczrlHv5UL/dXfUK9DnigphOBg==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils"
       ]
     },
     "@babel/plugin-syntax-unicode-sets-regex@7.18.6_@babel+core@7.29.7": {
       "integrity": "sha512-727YkEAPwSIQTv5im8QHz3upqp92JTWhidIC81Tdx4VJYIte/VndKf1qKrfnnhPLiPghStWfvC/iFaMCQu7Nqg==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-create-regexp-features-plugin",
         "@babel/helper-plugin-utils"
       ]
@@ -290,12 +287,14 @@
     "@babel/plugin-transform-arrow-functions@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-q2MPYTsdY9ct1Iae6m1Dzs0H0PkDoavQtTtEvnvUdkE2xr8pcMnHLNVEdzH9KCDKg7fGxxQgir8mZhpQCIYTcA==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils"
       ]
     },
     "@babel/plugin-transform-async-generator-functions@7.29.18_@babel+core@7.29.7": {
       "integrity": "sha512-FmIE84THKR/SSTQ5sJq+YyhjN4JOqJEJcPIEFIrigWc2qUnmH/PeCqNxkGWGbD6Zm9gUx7OvVSW73E0Mz2UYSA==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils",
         "@babel/helper-remap-async-to-generator",
         "@babel/traverse"
@@ -304,6 +303,7 @@
     "@babel/plugin-transform-async-to-generator@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-gjOtlu+GMs2WR9zOFNzQTbx5IYAtchEyfolBsYP01iuF0FFz4b9MeSb5cp7MwVcFoFuavaO+EfjB+0pgBtfS/g==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-module-imports",
         "@babel/helper-plugin-utils",
         "@babel/helper-remap-async-to-generator"
@@ -312,18 +312,21 @@
     "@babel/plugin-transform-block-scoped-functions@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-Rrjn6t0ItbnLcA35jPK68I8uWxOnA1EsFi7BkLHYQ7eQ9s3FM8JKtiv3FOHKKZVxJfxXkKlmhAQXK2ECfDG4pw==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils"
       ]
     },
     "@babel/plugin-transform-block-scoping@7.29.20_@babel+core@7.29.7": {
       "integrity": "sha512-IEEKxosWb6hbCoEY52Sgi/w1dX+g4d2c4PLMKYZenAUlExN7fj0b3/A004Zt+DWQey8qkKw1JmkrKSh/QY70/Q==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils"
       ]
     },
     "@babel/plugin-transform-class-properties@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-bAPPnc6aGv3QzTkKV97Kodh2cruhycr0B9bFq8AGsQm81PyCSG+lcBCmdRtYAhvpKz+xno7REssecXrmrk6qbA==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-create-class-features-plugin",
         "@babel/helper-plugin-utils"
       ]
@@ -331,6 +334,7 @@
     "@babel/plugin-transform-class-static-block@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-B53EzbzOZgeW+5IE3wv/MWMaPIlpZNuwY1kd0PMGBVr2nmP5ELWZJ8wywgBlfUxLgX97rZNW6j6ljenQUZtK1g==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-create-class-features-plugin",
         "@babel/helper-plugin-utils"
       ]
@@ -338,6 +342,7 @@
     "@babel/plugin-transform-classes@7.29.20_@babel+core@7.29.7": {
       "integrity": "sha512-SBsHKsSl3O76My1ANc0xhNeSX8Dy3W5ahbC8I7yX1shnJLz3JUwFB4ivl0uBF79BvcnKzb3c0h5ddhIkx5LXrQ==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-annotate-as-pure",
         "@babel/helper-compilation-targets",
         "@babel/helper-globals",
@@ -349,6 +354,7 @@
     "@babel/plugin-transform-computed-properties@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-8NE8coilcPpSRsqp9Ioufl6DQLPdtAW2+ay5Ke6mqeJLlutyJrHlaZnFLh2gG5FU+YvFBeFZK7mWg/PVnJO2gQ==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils",
         "@babel/template"
       ]
@@ -356,6 +362,7 @@
     "@babel/plugin-transform-destructuring@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-iebptXn9fRatXQ/t0TsrZXll2WOqnoGE4NnYmTTOIJ5rto5UQOy/UJ4zfwhk39DwEwl1wWgLd1I183H2SSB3Cw==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils",
         "@babel/traverse"
       ]
@@ -363,6 +370,7 @@
     "@babel/plugin-transform-dotall-regex@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-iqLxKeSRciKpLRladclQ9xFA4kRkeKuFtU9o0HuHJXO9ssgctwqjPwGMNmqr1eibry60h5tSw2PtRZ5x/TLcrg==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-create-regexp-features-plugin",
         "@babel/helper-plugin-utils"
       ]
@@ -370,12 +378,14 @@
     "@babel/plugin-transform-duplicate-keys@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-w7oGKMEvyJV3P7stk2ERELBagPjkn9aawjLeTnfPZ2l8LB4+JCutQGiTP3Bc6rwvdHIGTtJyyKQjgK3/SyV4NQ==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils"
       ]
     },
     "@babel/plugin-transform-duplicate-named-capturing-groups-regex@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-APR4PomE5QAbQ9dNhTipDecw/JiiEOOd8dO9t17X8M2GsZvxfmgdmx2Erwpb/Q7lX3miVpEViVvKwefuGGpmpA==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-create-regexp-features-plugin",
         "@babel/helper-plugin-utils"
       ]
@@ -383,12 +393,14 @@
     "@babel/plugin-transform-dynamic-import@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-eFBofeV+TMF2mLxkyGWL3yTYqwjX43v5BP5i7lGEVbKZPupLOrQuHrz6KpAYq0JA5oMRYfgkdAQ/PtdZFa984w==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils"
       ]
     },
     "@babel/plugin-transform-explicit-resource-management@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-kqsd+xyA/2FFhhnJrdoaBCb1dmsPnGA23mD8YV/gUQd1n/4dulxksX32peqne5Yl48ehPofQCYvl7L5aFsFNEA==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils",
         "@babel/plugin-transform-destructuring"
       ]
@@ -396,18 +408,21 @@
     "@babel/plugin-transform-exponentiation-operator@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-NWti5xxKeoUSIr7K6dCxYTR35ca40QDJMh51AGmzViJqCX0ynJAA90vozSdaYgRmPSpIx/sMbLaVh2KCLYRi6Q==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils"
       ]
     },
     "@babel/plugin-transform-export-namespace-from@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-lVj1+lRiOm2RC9SVOFJ8gslt5XWJaJofEFdqzDakbEw6ImtmuJqPVcPnJwofPq16o0zTXaRKNdvWmkIy/ASblg==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils"
       ]
     },
     "@babel/plugin-transform-for-of@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-biX//ow5MvNtYDTzmrn/CBkvCagj3sBCtYbvnz4ID1pjOh9jcH/M+j2ExNijIH0m8gMRrI+JZUVLLA8UHEj2iQ==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils",
         "@babel/helper-skip-transparent-expression-wrappers"
       ]
@@ -415,6 +430,7 @@
     "@babel/plugin-transform-function-name@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-4IUF7769cOCnc44O/QAFDHkl/tT5CuMW220NVSNEf5WTiMubN2A6R7dSKS58LuyuJHsUHg4z++nGGCGcclhyMw==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-compilation-targets",
         "@babel/helper-plugin-utils",
         "@babel/traverse"
@@ -423,45 +439,52 @@
     "@babel/plugin-transform-json-strings@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-wESwmOL8vIlODnh3ML4jRj/qmexmF6JOYJItxZm7VV2dddmfQliS4pjVvT0o6dQ7bRKv/pflWsUQc/6ayDixDw==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils"
       ]
     },
     "@babel/plugin-transform-literals@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-9+dpLK5HnTpCSqgRhIEqmy5efBd82wwIWYYA6W+sUhoT9ICFHloD6UYR0hCYfJJMKJS+p6j7rCRXV+A268sTtw==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils"
       ]
     },
     "@babel/plugin-transform-logical-assignment-operators@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-XNVE+kwpsqhkyhiqQ4TIhuBD5z1sDpp0i9AlZwoeTJQjEgOjO/FsNZawlQ35Ohex3cLwNGog9T76a8pagdF5Ag==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils"
       ]
     },
     "@babel/plugin-transform-member-expression-literals@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-IT8hmtSjwfIymQ4/sYSs5Ni5hp1uTi173U9G2NTcNPd7b4Crt4fnsIvXcMaBBuXirqkudgdidEGH6eXvd6FGFw==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils"
       ]
     },
     "@babel/plugin-transform-modules-amd@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-pWJUQqVnUdcIIErXDBgbiGbgraz/hc95/RtdqyGyUf4c8KDEVQ/4lFKWz8Q62uipq3+yYMjhCfwiSrGNntBTPw==",
       "dependencies": [
-        "@babel/helper-module-transforms@7.29.20_@babel+core@7.29.7",
+        "@babel/core",
+        "@babel/helper-module-transforms",
         "@babel/helper-plugin-utils"
       ]
     },
     "@babel/plugin-transform-modules-commonjs@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-pm8Y/ei0BNKnQDlgBxt1Gdh6nD+ulWB0xooAADgiT8TTXXPxDzU93F2OraEfei2s2X0UFvFExc4Ag9A5GE4XWQ==",
       "dependencies": [
-        "@babel/helper-module-transforms@7.29.20_@babel+core@7.29.7",
+        "@babel/core",
+        "@babel/helper-module-transforms",
         "@babel/helper-plugin-utils"
       ]
     },
     "@babel/plugin-transform-modules-systemjs@7.29.18_@babel+core@7.29.7": {
       "integrity": "sha512-fRkWwYVIEa+eoAX/UX7y6zDAec+0tr2kXWSM9/D3CwhGalFWT35PB0Xa/mwD9L6QJTUJDmCC1yAJO41b/CiieQ==",
       "dependencies": [
-        "@babel/helper-module-transforms@7.29.20_@babel+core@7.29.7",
+        "@babel/core",
+        "@babel/helper-module-transforms",
         "@babel/helper-plugin-utils",
         "@babel/helper-validator-identifier",
         "@babel/traverse"
@@ -470,13 +493,15 @@
     "@babel/plugin-transform-modules-umd@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-LUwkZJRe1p7xUYSx8EYBThjT7xdNhFUUEHoTJAdDIRoIcxNmEWZRBiKKUvTm+w59SFF6V2tnaeH0kjEwGymHug==",
       "dependencies": [
-        "@babel/helper-module-transforms@7.29.20_@babel+core@7.29.7",
+        "@babel/core",
+        "@babel/helper-module-transforms",
         "@babel/helper-plugin-utils"
       ]
     },
     "@babel/plugin-transform-named-capturing-groups-regex@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-TeLMadZJwUx9DXETgUsGNNRJ0tiRBLyCEduJxgqz0euez3cw5OhXp9ooCnkfOSNMZ5kzSXhJXPp6b6s2Tz+rnQ==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-create-regexp-features-plugin",
         "@babel/helper-plugin-utils"
       ]
@@ -484,24 +509,28 @@
     "@babel/plugin-transform-new-target@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-BjpKlXJ+feuIux+ctjdXJHsdM7syyMgXJbYBKAq0Pil2Y9kG0TtXjC+u7wQm3MHHPHHo8WWx2I8McBrPxSQ+Hw==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils"
       ]
     },
     "@babel/plugin-transform-nullish-coalescing-operator@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-hFUy6UxMqhaJSSaSKlBOPreiWWQQV0/W03nS3WSqe14LwLpbeZcvF/HTSC32Njd61JbJS9nGnadGqQB7qPeIVQ==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils"
       ]
     },
     "@babel/plugin-transform-numeric-separator@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-Rmt/dkJf/+xTxlFa/ZrxKp+p/TdQut3x8u1g1w0gNzqXjRvlKsHKZv9oPy/veGZGjEczcLzw4Cry5o5PmuuY+Q==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils"
       ]
     },
     "@babel/plugin-transform-object-rest-spread@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-Po5+rRF461T40ARmQUMBuWW+ciqvezMLopf4n2GS6AR/MCVYkMB96nSUmRjMwsZiU9yWSef7Bu9pi3fXTe4F+g==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-compilation-targets",
         "@babel/helper-plugin-utils",
         "@babel/plugin-transform-destructuring",
@@ -512,6 +541,7 @@
     "@babel/plugin-transform-object-super@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-yruEO4LT5rpkNA65Sp0f6MQO/ioPjvlyoJPj9ghrbmYzmLpF4B3bxTtq90ydy++MxWqkIBoIXWA40h013jM/NA==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils",
         "@babel/helper-replace-supers"
       ]
@@ -519,12 +549,14 @@
     "@babel/plugin-transform-optional-catch-binding@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-62+soYiJwm7GqbTsejo23BAASW3lC9x80lJqrEPbDv5P/JNq0D6FEt7mfQkNrr0HRZBG7NOV81FtuSdPru31/w==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils"
       ]
     },
     "@babel/plugin-transform-optional-chaining@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-RY0fenokpzl4GF1zXdWd1c7gPvInnbIQBh9SGlp3VJrcbZ12ZRXijlMMtehTpFsPum/m+7T9j6ZjIBMN9b1KhQ==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils",
         "@babel/helper-skip-transparent-expression-wrappers"
       ]
@@ -532,12 +564,14 @@
     "@babel/plugin-transform-parameters@7.29.20_@babel+core@7.29.7": {
       "integrity": "sha512-XrqxH7NtbCgiuDNN47UOoaTu31zsbDTsKCIbZZPqW1ICHe3MTz6MJxSTM3HBXEoM5KfkYa+ZBEmIAFgCkXcI1Q==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils"
       ]
     },
     "@babel/plugin-transform-private-methods@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-pvDf/4JPHHI+qCf/An3PNpqWgPi5nrMTJhF1VQ6TwehNSx8UUALYkeVPoW3mVSdWi88up+OwKCrP3P1EZXY0OA==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-create-class-features-plugin",
         "@babel/helper-plugin-utils"
       ]
@@ -545,6 +579,7 @@
     "@babel/plugin-transform-private-property-in-object@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-aL+JlLI+FjgHpMVd6NIMPHKBfEcwA7rfD53knSIUVc4RfqTArr/WyGd7AFEGuew/VgJPJZZThgxDqy0HKFmSRw==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-annotate-as-pure",
         "@babel/helper-create-class-features-plugin",
         "@babel/helper-plugin-utils"
@@ -553,19 +588,6 @@
     "@babel/plugin-transform-property-literals@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-O/ABojCLBDgi1UkuY/tZPRgd1TZp+8DaNCZUXSaqctopv06RWnNseDlYdGjsPJy3jM4u6eUPCy/9kTIv8psQdg==",
       "dependencies": [
-        "@babel/helper-plugin-utils"
-      ]
-    },
-    "@babel/plugin-transform-react-jsx-self@7.29.7_@babel+core@7.29.21": {
-      "integrity": "sha512-TL0hMc9xzy86VD31nUiwzd5otRAcyEPcsegCxolO0PvcXuH1v0kECe/UIznYFihpkvU5wg/jk4v0TTEFfm53fw==",
-      "dependencies": [
-        "@babel/core",
-        "@babel/helper-plugin-utils"
-      ]
-    },
-    "@babel/plugin-transform-react-jsx-source@7.29.7_@babel+core@7.29.21": {
-      "integrity": "sha512-06IyK09H3wi4cGbhDBwp5gUGo0IKtnYa8tyTiephirPCK6fbobVGiXMMI5zLQ4aKEYP3wZ3ArU44o+8KMrSG/Q==",
-      "dependencies": [
         "@babel/core",
         "@babel/helper-plugin-utils"
       ]
@@ -573,6 +595,7 @@
     "@babel/plugin-transform-regenerator@7.29.20_@babel+core@7.29.7": {
       "integrity": "sha512-B6MTDbHfw5F3dEHldAQkziR+YJxnYzBGvbf4BoYMo+f/Vr8uih9HdcjkPwbJ/FV/I47C78AaJ/1Utjgj9hEqMw==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils",
         "@babel/traverse"
       ]
@@ -580,6 +603,7 @@
     "@babel/plugin-transform-regexp-modifiers@7.29.20_@babel+core@7.29.7": {
       "integrity": "sha512-FwsjcZsaVgwVVLyetX26KngMTjyLvArd8xIAihs7dv3KIVFDRgzdbZe8p9MnrXYmUYPqG5T6LnGgq8hdiZKZmQ==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-create-regexp-features-plugin",
         "@babel/helper-plugin-utils"
       ]
@@ -587,18 +611,21 @@
     "@babel/plugin-transform-reserved-words@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-rXP/0AGqDzOakfegZpdy0d3aMS5cI7aH8r1tp24M/lYI+tGD9LXWOFf9PqU77WqHNKwEItQfRWFGxE595WBOPw==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils"
       ]
     },
     "@babel/plugin-transform-shorthand-properties@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-Ip4Jg7tcuIj6fS1vHZPW5EWKqoAaojBKXhN+nkIVWP3jZROJj2w4CkgCTgR3YGLLYfoD6HBhE6RESr3DxeZimw==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils"
       ]
     },
     "@babel/plugin-transform-spread@7.29.18_@babel+core@7.29.7": {
       "integrity": "sha512-4t2nkS2tRkNVCHHrSmQggQ57V3NSAvu+I+uVaxsSi5rhVYDwP+YV3JQxq6LcZ71awE0s4qB4mAliDqLRDjeUaw==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils",
         "@babel/helper-skip-transparent-expression-wrappers"
       ]
@@ -606,30 +633,35 @@
     "@babel/plugin-transform-sticky-regex@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-N1uO0PX1nQIKO5S5GYc4u7O1a6b0JbVYJvtCgOqgckMdLILUDjfIs/zenF9KAAqSfEWkZOcIMLLt6KIueUIDEw==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils"
       ]
     },
     "@babel/plugin-transform-template-literals@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-FP1wNBcgqBxy5Yun/enep9Qv2T8ur02ObbM+o/TJvwH1qOfqWJTA5G5n+jxjhLOMm5LRA+mjjOhzan3M1RrYEw==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils"
       ]
     },
     "@babel/plugin-transform-typeof-symbol@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-4PWdL3zRYJKtUJ7rCBq5SjmJa+sl0V7C9CsipCrwycPtfmcBmLqI57QO6nlplj5icCkr3MoMeKFe2va3qDbNmQ==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils"
       ]
     },
     "@babel/plugin-transform-unicode-escapes@7.29.20_@babel+core@7.29.7": {
       "integrity": "sha512-GM/7Ppgmn6wsxfKcjgkVMOt8MA+V18XxqbIzCoBzN1c9D/s4YWZaPo9H3yz7EpaH/86uZCAy15P+y71zxsjuxA==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils"
       ]
     },
     "@babel/plugin-transform-unicode-property-regex@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-EOLDjq6FzuPVbfoJO2ad9PmegP5lfJ/O6Fi3l2ZK4qaUZeIaz6Qas51w3CMTYcZrZMnOuhNFGdr3J90qUBlxgQ==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-create-regexp-features-plugin",
         "@babel/helper-plugin-utils"
       ]
@@ -637,6 +669,7 @@
     "@babel/plugin-transform-unicode-regex@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-blvNpLZuO4qmj9oMakw/fDhiTxFUDmgR3kd07yRPIPDXR1cWBUdMeYs8amgAp5W4UUWgp5sJ0TODd71WNbAuHQ==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-create-regexp-features-plugin",
         "@babel/helper-plugin-utils"
       ]
@@ -644,6 +677,7 @@
     "@babel/plugin-transform-unicode-sets-regex@7.29.17_@babel+core@7.29.7": {
       "integrity": "sha512-8dh2fnyWihUCt1FtlzbJ37SzZfkgMfqP2I/3KZbRdbZ03xt/3wwQTT7yNfgieJ3svh2VIGObVWmj7PjltPW+DA==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-create-regexp-features-plugin",
         "@babel/helper-plugin-utils"
       ]
@@ -652,6 +686,7 @@
       "integrity": "sha512-e/MmiYoNsNTBIZ0OWxfcWAuU0FD6sWpDlRjaW/9m/jR6D3ta+/0oXoltKQv84J4kJ5RuNe+sfJgLivXO8mhqNw==",
       "dependencies": [
         "@babel/compat-data",
+        "@babel/core",
         "@babel/helper-compilation-targets",
         "@babel/helper-plugin-utils",
         "@babel/helper-validator-option",
@@ -727,6 +762,7 @@
     "@babel/preset-modules@0.1.6-no-external-plugins_@babel+core@7.29.7": {
       "integrity": "sha512-HrcgcIESLm9aIR842yhJ5RWan/gebQUJ6E/E5+rf0y9o6oj7w0Br+sWuL6kEQ/o/AdfvR1Je9jG18/gnpwjEyA==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-plugin-utils",
         "esutils"
       ]
@@ -807,13 +843,13 @@
         "workerd@1.20261216.1"
       ]
     },
-    "@cloudflare/vite-plugin@1.51.3_vite@8.4.4__@types+node@26.6.12__esbuild@0.28.2_wrangler@4.121.0_@types+node@26.6.12": {
+    "@cloudflare/vite-plugin@1.51.3_vite@8.4.4__@types+node@26.6.12__esbuild@0.28.1_wrangler@4.121.0_@types+node@26.6.12": {
       "integrity": "sha512-8TzfBpQJH/VvIsmCGzHEGibD9fWu5ax6CEhVN/fU96te0J4Q99sMrgx4WmjDBZksTs1itrpE0d+OAT3xrNVI3g==",
       "dependencies": [
         "@cloudflare/unenv-preset@2.16.1_unenv@2.0.0-rc.24_workerd@1.20260804.1",
         "miniflare@5.20260804.1-alpha",
         "unenv",
-        "vite@8.4.4_@types+node@26.6.12_esbuild@0.28.2",
+        "vite@8.4.4_@types+node@26.6.12_esbuild@0.28.1",
         "workerd@1.20260804.1",
         "wrangler@4.121.0",
         "ws@8.21.0"
@@ -1980,15 +2016,13 @@
       "os": ["win32"],
       "cpu": ["x64"]
     },
-    "@rolldown/pluginutils@1.0.0-rc.3": {
-      "integrity": "sha512-eybk3TjzzzV97Dlj5c+XrBFW57eTNhzod66y9HrBlzJ6NsCrWCp/2kaPS3K9wJmurBC0Tdw4yPjXKZqlznim3Q=="
-    },
     "@rolldown/pluginutils@1.1.2": {
       "integrity": "sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA=="
     },
     "@rollup/plugin-babel@6.1.0_@babel+core@7.29.7_rollup@4.62.4": {
       "integrity": "sha512-dFZNuFD2YRcoomP4oYf+DvQNSUA9ih+A3vUqopQx5EdtPGo3WBnQcI/S8pwpz91UsGfL0HsMSOlaMld8HrbubA==",
       "dependencies": [
+        "@babel/core",
         "@rollup/pluginutils",
         "rollup"
       ],
@@ -2198,7 +2232,7 @@
         "sentry"
       ]
     },
-    "@sentry/cloudflare@11.28.0_vite@8.4.4__@types+node@26.6.12__esbuild@0.28.2_wrangler@4.176.0__vite@8.4.4___@types+node@26.6.12___esbuild@0.28.2_@types+node@26.6.12": {
+    "@sentry/cloudflare@11.28.0_vite@8.4.4__@types+node@26.6.12__esbuild@0.28.1_wrangler@4.176.0__vite@8.4.4___@types+node@26.6.12___esbuild@0.28.2_@types+node@26.6.12": {
       "integrity": "sha512-n1R4DRu7HZ8ubgrPVJKB46tEks/0BeIhgAMJSWiuiNagzK4dlLyNCwAcMNJ0QM8Jo4XupBh53sXg2ujWaQPJYg==",
       "dependencies": [
         "@opentelemetry/api",
@@ -2208,11 +2242,11 @@
         "@sentry/opentelemetry",
         "@sentry/server-utils",
         "magic-string",
-        "vite@8.4.4_@types+node@26.6.12_esbuild@0.28.2",
+        "vite@8.4.4_@types+node@26.6.12_esbuild@0.28.1",
         "wrangler@4.176.0_vite@8.4.4__@types+node@26.6.12__esbuild@0.28.2"
       ],
       "optionalPeers": [
-        "vite@8.4.4_@types+node@26.6.12_esbuild@0.28.2",
+        "vite@8.4.4_@types+node@26.6.12_esbuild@0.28.1",
         "wrangler@4.176.0_vite@8.4.4__@types+node@26.6.12__esbuild@0.28.2"
       ]
     },
@@ -2305,35 +2339,6 @@
         "json5",
         "magic-string",
         "string.prototype.matchall"
-      ]
-    },
-    "@types/babel__core@7.20.5": {
-      "integrity": "sha512-qoQprZvz5wQFJwMDqeseRXWv3rqMvhgpbXFfVyWhbx9X47POIA6i/+dXefEmZKoAgOaTdaIgNSMqMIU61yRyzA==",
-      "dependencies": [
-        "@babel/parser",
-        "@babel/types",
-        "@types/babel__generator",
-        "@types/babel__template",
-        "@types/babel__traverse"
-      ]
-    },
-    "@types/babel__generator@7.27.0": {
-      "integrity": "sha512-ufFd2Xi92OAVPYsy+P4n7/U7e68fex0+Ee8gSG9KX7eo084CWiQ4sdxktvdl0bOPupXtVJPY19zk6EwWqUQ8lg==",
-      "dependencies": [
-        "@babel/types"
-      ]
-    },
-    "@types/babel__template@7.4.4": {
-      "integrity": "sha512-h/NUaSyG5EyxBIp8YRxo4RMe2/qQgvyowRwVMzhYhBCONbW8PUsg4lkFMrhgZhUe5z3L3MiLDuvyJ/CaPa2A8A==",
-      "dependencies": [
-        "@babel/parser",
-        "@babel/types"
-      ]
-    },
-    "@types/babel__traverse@7.28.0": {
-      "integrity": "sha512-8PvcXf70gTDZBgt9ptxJ8elBeBjcLOAcOtoO/mPJjtji1+CdGbHgm77om1GrsPxsiE+uXIpNSK64UYaIwQXd4Q==",
-      "dependencies": [
-        "@babel/types"
       ]
     },
     "@types/chai@5.2.3": {
@@ -2506,16 +2511,11 @@
       "os": ["win32"],
       "cpu": ["x64"]
     },
-    "@vitejs/plugin-react@5.2.0_vite@8.4.4__@types+node@26.6.12__esbuild@0.28.2_@types+node@26.6.12": {
-      "integrity": "sha512-YmKkfhOAi3wsB1PhJq5Scj3GXMn3WvtQ/JC0xoopuHoXSdmtdStOpFrYaT1kie2YgFBcIe64ROzMYRjCrYOdYw==",
+    "@vitejs/plugin-react@6.3.1_vite@8.4.4__@types+node@26.6.12__esbuild@0.28.1_@types+node@26.6.12": {
+      "integrity": "sha512-kYc/mQZ8hnpFXNJXdrbm6kUbLya+V+Q5o3V2j06tR+4lVSyY9Pgx0eBw+eYTVseNUiMY2hr/3PM/EHVOYNKuHw==",
       "dependencies": [
-        "@babel/core",
-        "@babel/plugin-transform-react-jsx-self",
-        "@babel/plugin-transform-react-jsx-source",
-        "@rolldown/pluginutils@1.0.0-rc.3",
-        "@types/babel__core",
-        "react-refresh",
-        "vite@8.4.4_@types+node@26.6.12_esbuild@0.28.2"
+        "@rolldown/pluginutils",
+        "vite@8.4.4_@types+node@26.6.12_esbuild@0.28.1"
       ]
     },
     "@vitest/expect@4.1.10": {
@@ -2663,6 +2663,7 @@
       "integrity": "sha512-aTyf30K/rqAsNwN76zYrdtx8obu0E4KoUME29B1xj+B3WxgvWkp943vYQ+z8Mv3lw9xHXMHpvSPOBxzAkIa94w==",
       "dependencies": [
         "@babel/compat-data",
+        "@babel/core",
         "@babel/helper-define-polyfill-provider",
         "semver@6.3.1"
       ]
@@ -2670,6 +2671,7 @@
     "babel-plugin-polyfill-corejs3@0.14.2_@babel+core@7.29.7": {
       "integrity": "sha512-coWpDLJ410R781Npmn/SIBZEsAetR4xVi0SxLMXPaMO4lSf1MwnkGYMtkFxew0Dn8B3/CpbpYxN0JCgg8mn67g==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-define-polyfill-provider",
         "core-js-compat"
       ]
@@ -2677,6 +2679,7 @@
     "babel-plugin-polyfill-regenerator@0.6.8_@babel+core@7.29.7": {
       "integrity": "sha512-M762rNHfSF1EV3SLtnCJXFoQbbIIz0OyRwnCmV0KPC7qosSfCO0QLTSuJX3ayAebubhE6oYBAYPrBA5ljowaZg==",
       "dependencies": [
+        "@babel/core",
         "@babel/helper-define-polyfill-provider"
       ]
     },
@@ -3846,9 +3849,6 @@
         "scheduler"
       ]
     },
-    "react-refresh@0.18.0": {
-      "integrity": "sha512-QgT5//D3jfjJb6Gsjxv0Slpj23ip+HtOpnNgnb2S5zU3CB26G/IDPGoy4RJB42wzFE46DRsstbW6tKHoKbhAxw=="
-    },
     "react@19.3.1": {
       "integrity": "sha512-QNhWdt7nrgVWWQG58QuGsAR3jv3Hbe4mb4vz7w2csnHavciZJgda1CPNaldF6eVxv90ud3jUXpKlHL69gO38yw=="
     },
@@ -3926,7 +3926,7 @@
       "integrity": "sha512-KWyt0TfYKmhdnGQk1+fXT2KWrH6bwdBL3hbUk4or2hA5NO3pVaKSY4905CwzntZi1pXIp9tcKNazviqlm0JAwQ==",
       "dependencies": [
         "@oxc-project/types@0.163.0",
-        "@rolldown/pluginutils@1.1.2"
+        "@rolldown/pluginutils"
       ],
       "optionalDependencies": [
         "@rolldown/binding-android-arm-eabi",
@@ -4463,13 +4463,13 @@
       ],
       "bin": true
     },
-    "vite-plugin-pwa@2.0.0_vite@8.4.4__@types+node@26.6.12__esbuild@0.28.2_@types+node@26.6.12": {
+    "vite-plugin-pwa@2.0.0_vite@8.4.4__@types+node@26.6.12__esbuild@0.28.1_@types+node@26.6.12": {
       "integrity": "sha512-6G9dsPKT9QKYpeTuTLJM28zZL3HsXUTUM/QUZBEgQk2jbfrPJDq2i8gTewAKqi1c9Mt6MiidrL4SFI+HthiQMg==",
       "dependencies": [
         "debug",
         "pretty-bytes@6.1.1",
         "tinyglobby",
-        "vite@8.4.4_@types+node@26.6.12_esbuild@0.28.2",
+        "vite@8.4.4_@types+node@26.6.12_esbuild@0.28.1",
         "workbox-build",
         "workbox-window"
       ]
@@ -4680,6 +4680,7 @@
       "integrity": "sha512-SDhxIvEAde9Gy/5w4Yo1Jh/M49Z0qE3q0oteyE8zGq0DScxFqVBcCtIXFuLtmtxRQZCMbf0prco4VyEu3KBQuw==",
       "dependencies": [
         "@apideck/better-ajv-errors",
+        "@babel/core",
         "@babel/preset-env",
         "@babel/runtime",
         "@rollup/plugin-babel",
@@ -4970,7 +4971,7 @@
       "npm:@types/node@^26.6.12",
       "npm:@types/react-dom@^19.3.0",
       "npm:@types/react@^19.3.4",
-      "npm:@vitejs/plugin-react@^5.2.0",
+      "npm:@vitejs/plugin-react@^6.3.1",
       "npm:fido2-helpers@^1.7.2",
       "npm:hono@^5.0.3",
       "npm:idb@^8.0.4",
