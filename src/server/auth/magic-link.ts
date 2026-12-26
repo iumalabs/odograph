@@ -19,7 +19,7 @@ export function isValidEmail(email: string): boolean {
 
 // A magic-link email's verify link and INSTANCE field must never trust the incoming request's own
 // hostname in production — during the odograph.dev → odograph.iuma.dev migration, both domains
-// briefly routed to this same Worker in parallel (wrangler.toml's env.production comment), so a
+// briefly routed to this same Worker in parallel (cloudflare.config.ts's production comment), so a
 // request submitted from the old domain produced an email pointing back at it (production
 // incident, 2026-08-26, reported by the user directly). odograph.dev has since been removed from
 // Cloudflare's custom domains entirely, but pinning to the one real production origin stays

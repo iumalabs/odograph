@@ -1,7 +1,7 @@
 import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 
-// D1 storage in @cloudflare/vitest-pool-workers is isolated per test *file*, not per `it()` — each
+// D1 storage in @cloudflare/vitest-plugin is isolated per test *file*, not per `it()` — each
 // session below gets its own tenant, so tests never observe each other's data.
 
 function cookieValue(setCookie: string | null): string {

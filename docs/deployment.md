@@ -1,9 +1,8 @@
 # Deployment
 
 All deploys happen through GitHub Actions (constitution Principle XII). There is no supported local
-`wrangler deploy`/`wrangler versions upload` path to preview or production — `wrangler dev` for
-local iteration is fine, changing Cloudflare's live state for a shared environment from a laptop is
-not.
+`cf deploy`/`cf workers versions create` path to preview or production — `deno task dev` for local
+iteration is fine, changing Cloudflare's live state for a shared environment from a laptop is not.
 
 ## Cloudflare account
 
@@ -16,7 +15,7 @@ not.
 |              | Preview                                                                                                                                                                                                                | Production                                                                                   |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | Trigger      | every pull request (opened/synchronized)                                                                                                                                                                               | pushing a `v<major>.<minor>.<patch>` tag — **not** every push to `main` (see Releases below) |
-| Mechanism    | `wrangler versions upload` — a new Version of the one `odograph-preview` Worker, never promoted to serve default traffic                                                                                               | `wrangler deploy`                                                                            |
+| Mechanism    | `cf workers versions create` — a new Version of the one `odograph-preview` Worker, never promoted to serve default traffic                                                                                             | `cf deploy`                                                                                  |
 | Worker name  | `odograph-preview` (same Worker for every PR — only the Version differs)                                                                                                                                               | `odograph`                                                                                   |
 | URL          | `https://pr-<PR number>-odograph-preview.kgz.workers.dev` (`--preview-alias`, stable across every push to the same PR)                                                                                                 | `https://odograph.iuma.dev`                                                                  |
 | D1 / R2 / KV | dedicated `-preview` resources, shared across all open PRs                                                                                                                                                             | dedicated production resources                                                               |
@@ -29,15 +28,19 @@ and coordinate manually rather than assuming isolation.
 
 **Trade-off accepted going with Worker Versions over one named Worker per PR**: non-versioned config
 (routes, Cron Triggers, `logpush`) only takes effect for whatever Version is actually promoted via
-`wrangler versions deploy` — which nothing in the preview pipeline calls, so a PR's preview Version
-never gets its own live Cron firing. This project doesn't rely on that in practice: every
+`cf workers deployments create` — which nothing in the preview pipeline calls, so a PR's preview
+Version never gets its own live Cron firing. This project doesn't rely on that in practice: every
 scheduled-handler test uses `createScheduledController()` directly (see
 `specs/011-reminder-rules-cron/quickstart.md`), and there's no HTTP route to manually trigger a
 sweep in _any_ environment — preview or production. If a future feature ever needs to watch a real
 Cron fire against in-review code, that's a real gap worth revisiting then, not a blocker now.
 
 Production uses the custom domain `odograph.iuma.dev` via a Cloudflare custom domain / route
-binding, configured in `wrangler.toml` under `[env.production]`.
+binding, configured in `cloudflare.config.ts`.
+
+`cloudflare.config.ts` describes every environment. The Vite mode picks one: `prod`, `preview`, or
+local development for anything else. The build records its mode in `.cloudflare/output`, and the
+deploy commands refuse a build of another mode.
 
 ## Releases
 
@@ -128,7 +131,7 @@ since preview never touches a custom domain:
 ### `production` environment `CLOUDFLARE_API_TOKEN` permissions
 
 Same account resources as above, **plus** one zone resource (zone `iuma.dev`) — required because the
-production route uses `custom_domain = true` in `wrangler.toml`:
+production route has a custom domain in `cloudflare.config.ts`:
 
 | Permission     | Level |
 | -------------- | ----- |
@@ -174,9 +177,9 @@ external-contributor trust process.
   any pending D1 migrations to `odograph-production` (idempotent), then deploys the tagged commit to
   the `production` environment. Runs unattended — no manual approval gate (see above).
 
-Migrations only ever apply through the two deploy workflows — never run
-`wrangler d1 migrations apply --remote` from a local machine, for the same reason there's no local
-`wrangler deploy` path (constitution Principle XII).
+Migrations only ever apply through the two deploy workflows — never run `deno task migrate:preview`
+or `deno task migrate:production` from a local machine, for the same reason there's no local deploy
+path (constitution Principle XII).
 
 See each workflow file for the exact steps; this document describes intent and stays in sync with
 them manually — if you change a workflow's trigger or target, update this table in the same PR.

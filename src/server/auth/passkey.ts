@@ -19,7 +19,7 @@ const RP_NAME = "Odograph";
  * rpID/origin are derived from the request itself rather than static
  * per-environment config — @simplewebauthn's functions take them as call
  * parameters, and this handles preview's per-PR hostnames and local dev's
- * `localhost` correctly with no config to keep in sync with wrangler.toml
+ * `localhost` correctly with no config to keep in sync with cloudflare.config.ts
  * (research.md).
  */
 export function deriveRp(requestUrl: string): { rpID: string; origin: string } {

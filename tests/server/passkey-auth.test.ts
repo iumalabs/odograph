@@ -23,7 +23,7 @@ import {
   validRegistrationResponse2,
 } from "./fixtures/webauthn";
 
-// D1 storage in @cloudflare/vitest-pool-workers is isolated per test *file*,
+// D1 storage in @cloudflare/vitest-plugin is isolated per test *file*,
 // not per `it()` (Cloudflare's own docs). Every test that needs to reach
 // real WebAuthn crypto verification therefore (re-)seeds its own fixture's
 // exact challenge value immediately before the call — a fixture's challenge

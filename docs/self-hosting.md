@@ -3,8 +3,8 @@
 Odograph runs entirely on Cloudflare's free-tier-friendly stack (Workers, D1, R2, KV) — this guide
 walks through deploying your own instance to your own Cloudflare account, distinct from
 [docs/deployment.md](deployment.md), which documents this project's own GitHub-Actions-only pipeline
-for `odograph.iuma.dev`. A self-hosted instance doesn't need GitHub Actions at all — plain
-`wrangler` commands from your own machine are the supported path here.
+for `odograph.iuma.dev`. A self-hosted instance doesn't need GitHub Actions at all — plain `cf`
+commands from your own machine are the supported path here.
 
 ## Prerequisites
 
@@ -12,17 +12,16 @@ for `odograph.iuma.dev`. A self-hosted instance doesn't need GitHub Actions at a
   D1/R2/KV all have generous free tiers).
 - [Deno](https://deno.com/) 2.x — the project's sole package manager and task runner (see the main
   [README](../README.md#getting-started)).
-- `deno install` once to resolve dependencies, then every `wrangler` command below runs through
-  `deno task` or `deno run -A npm:wrangler@<pinned version>` (check `deno.json`'s `wrangler` `npm:`
-  specifier for the exact pinned version) — never a bare, unpinned `npm:wrangler` invocation.
+- `deno install` once to resolve dependencies. The `cf` commands below then run the version pinned
+  in `deno.lock`.
 
-## 1. Authenticate wrangler
+## 1. Authenticate cf
 
 ```sh
-deno run -A npm:wrangler@<pinned version> login
+deno run -A npm:cf auth login
 ```
 
-Follow the browser prompt to authorize wrangler against your Cloudflare account.
+Follow the browser prompt to authorize `cf` against your Cloudflare account.
 
 ## 2. Provision D1, KV, and R2
 
@@ -30,24 +29,24 @@ Odograph needs one D1 database, one KV namespace, and one R2 bucket. Create them
 you — the values below are examples):
 
 ```sh
-deno run -A npm:wrangler@<pinned version> d1 create odograph
-deno run -A npm:wrangler@<pinned version> kv namespace create odograph-sessions
-deno run -A npm:wrangler@<pinned version> r2 bucket create odograph-attachments
+deno run -A npm:cf d1 create --name odograph
+deno run -A npm:cf kv namespaces create --title odograph-sessions
+deno run -A npm:cf r2 buckets create --name odograph-attachments
 ```
 
-Each command prints an id. Copy `wrangler.toml`'s `[env.production]` block (or add a new named
-environment of your own) and replace `database_id`, the KV `id`, and `bucket_name` with the values
-you just got. Leave `migrations_dir = "migrations"` as-is — that path is fixed by the repo layout,
-not per-deployment.
+In `cloudflare.config.ts`, change the `production` entry: set the database `name` and `id` and the
+`sessionCache` id to the values that the commands printed, `attachments` to your bucket name, and
+`domains` to your own domain. Without a domain, use `domains: []` and set `workersDev` to `true`
+further down to get a `*.workers.dev` URL.
 
 ## 3. Apply migrations
 
 ```sh
-deno run -A npm:wrangler@<pinned version> d1 migrations apply <your-database-name> --remote --env <your-env-name>
+deno run -A npm:cf d1 migrations apply <your-database-id> --dir migrations
 ```
 
-This runs every file under `migrations/` in order, tracked by wrangler's own migrations table — safe
-to re-run after pulling updates, since already-applied migrations are skipped automatically.
+This runs every file under `migrations/` in order, tracked in a table of its own — safe to re-run
+after pulling updates, since already-applied migrations are skipped automatically.
 
 ## 4. Configure secrets
 
@@ -57,8 +56,8 @@ external dependency). If you want it,
 application) with your deployed origin as an authorized redirect URI, then:
 
 ```sh
-deno run -A npm:wrangler@<pinned version> secret put GOOGLE_CLIENT_ID --env <your-env-name>
-deno run -A npm:wrangler@<pinned version> secret put GOOGLE_CLIENT_SECRET --env <your-env-name>
+deno run -A npm:cf workers secrets update GOOGLE_CLIENT_ID --worker odograph --type secret_text --text "<value>"
+deno run -A npm:cf workers secrets update GOOGLE_CLIENT_SECRET --worker odograph --type secret_text --text "<value>"
 ```
 
 If you skip this, leave the "Continue with Google" button unused — clicking it will fail against
@@ -73,9 +72,9 @@ allowed to actually sign in through it (Cloudflare Access is deny-by-default, so
 controls the audience — it can be as open or as restricted as you want). Then:
 
 ```sh
-deno run -A npm:wrangler@<pinned version> secret put CLOUDFLARE_ACCESS_TEAM_DOMAIN --env <your-env-name>
-deno run -A npm:wrangler@<pinned version> secret put CLOUDFLARE_ACCESS_CLIENT_ID --env <your-env-name>
-deno run -A npm:wrangler@<pinned version> secret put CLOUDFLARE_ACCESS_CLIENT_SECRET --env <your-env-name>
+deno run -A npm:cf workers secrets update CLOUDFLARE_ACCESS_TEAM_DOMAIN --worker odograph --type secret_text --text "<value>"
+deno run -A npm:cf workers secrets update CLOUDFLARE_ACCESS_CLIENT_ID --worker odograph --type secret_text --text "<value>"
+deno run -A npm:cf workers secrets update CLOUDFLARE_ACCESS_CLIENT_SECRET --worker odograph --type secret_text --text "<value>"
 ```
 
 If you skip this, leave the "Continue with Cloudflare" button unused — same degrade-gracefully
@@ -86,7 +85,7 @@ behavior as an unconfigured Google button.
 Both features send email through Cloudflare's
 [Email Workers `send_email` binding](https://developers.cloudflare.com/email-routing/email-workers/send-email-workers/),
 which requires [Email Routing](https://developers.cloudflare.com/email-routing/) to be enabled on a
-zone you control, with a verified destination address. The `send_email` binding in `wrangler.toml`
+zone you control, with a verified destination address. The `EMAIL` binding in `cloudflare.config.ts`
 is already wired up; you only need to:
 
 1. Enable Email Routing for your domain in the Cloudflare dashboard.
@@ -100,21 +99,21 @@ other feature are unaffected.
 ## 6. Deploy
 
 ```sh
-deno task build:production   # or your own env-scoped build task — see vite.config.ts
-deno run -A npm:wrangler@<pinned version> deploy --env <your-env-name>
+deno task build:production
+deno task deploy:production
 ```
 
-This uploads the Worker and static assets together. Your instance is live at the `*.workers.dev` URL
-wrangler prints, or your own custom domain if you added a `routes` entry to your environment block
-(see `[env.production]`'s `routes` in `wrangler.toml` for the pattern).
+This uploads the Worker and static assets together. Your instance is live at your own domain, or at
+the `*.workers.dev` URL that `cf` prints. Deploy once before you set the secrets in step 4, as they
+belong to an existing Worker.
 
 ## 7. Custom domain (optional)
 
-Add your domain to Cloudflare (if it isn't already), then add a `routes` entry to your environment
-block in `wrangler.toml`:
+Add your domain to Cloudflare (if it isn't already), then set it in the `production` entry of
+`cloudflare.config.ts`:
 
-```toml
-routes = [{ pattern = "your-domain.example", custom_domain = true }]
+```ts
+domains: ["your-domain.example"],
 ```
 
 Redeploy after adding it.
@@ -125,10 +124,13 @@ Pull upstream changes, re-run step 3 (migrations are additive and idempotent —
 even if nothing changed), then repeat step 6. There is no automatic update mechanism; this is a
 self-hosted app you own and update on your own schedule.
 
+**If you deployed with `wrangler.toml`:** the project now reads `cloudflare.config.ts` instead. Move
+your name, ids and domain into its `production` entry (step 2) before you deploy again. Your data
+and secrets stay as they are.
+
 ## What you don't need for self-hosting
 
 - GitHub Actions, GitHub Environments, or any CI/CD secret — those exist for _this_ project's own
   `odograph.iuma.dev` deployment (see [docs/deployment.md](deployment.md)), not because Odograph
-  itself requires them. Plain `wrangler deploy` from your machine is the fully-supported self-host
-  path.
+  itself requires them. Plain `cf deploy` from your machine is the fully-supported self-host path.
 - A GitHub account at all, beyond cloning the source.

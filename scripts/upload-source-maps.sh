@@ -6,7 +6,7 @@
 # sentry-cli cannot upload to FlightDeck, hence the plain request (issue #359).
 set -euo pipefail
 
-assets=${1:-dist/client}
+assets=${1:-.cloudflare/output/v1/workers/default/assets}
 base=${FLIGHTDECK_URL:-https://flightdeck.iuma.dev}
 # The same value the client sends as its release (src/client/version.ts).
 release=$(sed -nE 's/^ *"\.": *"([^"]+)".*/\1/p' .release-please-manifest.json)

@@ -2,7 +2,7 @@ import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import app from "../../src/server/index";
 
-// Mirrors csp.test.ts's ASSETS-mocking approach (see that file's own comment for why: dist/client
+// Mirrors csp.test.ts's ASSETS-mocking approach (see that file's own comment for why: the client build
 // isn't guaranteed to exist when this suite runs, and mocking isolates index.ts's own
 // header-attachment logic from Cloudflare's static-asset serving, which isn't this project's code).
 function mockAssets(response: Response): typeof env.ASSETS {

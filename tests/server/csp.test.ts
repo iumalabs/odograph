@@ -4,7 +4,7 @@ import app from "../../src/server/index";
 
 // env.ASSETS is mocked here rather than relying on a real `deno task build` output existing —
 // deno task test runs before deno task build in every CI workflow (ci.yml, deploy-preview.yml),
-// so dist/client is never guaranteed to exist when this suite runs. Mocking also isolates what
+// so the client build is never guaranteed to exist when this suite runs. Mocking also isolates what
 // this suite actually owns (index.ts's header-attachment logic) from Cloudflare's own static-asset
 // serving behavior, which isn't this project's code to test.
 function mockAssets(response: Response): typeof env.ASSETS {
@@ -20,7 +20,7 @@ function htmlResponse(): Response {
 // CSP is only attached outside "development" — deno task dev's Vite dev server injects its own
 // un-nonced inline script (the React Fast Refresh preamble), which a strict CSP correctly blocks,
 // breaking local iteration for no security benefit (nothing to protect from in local dev). Only
-// preview/production ever serve the pre-built dist/client (zero inline scripts, research.md), so
+// preview/production ever serve the pre-built the client build (zero inline scripts, research.md), so
 // every "does the header apply" test below runs against a "preview" env.
 const previewEnv = { ...env, ENVIRONMENT: "preview" as const };
 
