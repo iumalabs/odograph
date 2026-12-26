@@ -11,7 +11,7 @@ import "./design/responsive.css";
 import "./design/drive.css";
 
 // specs/054-error-monitoring: production-only, PII-scrubbed error/trace capture (config lives in
-// ./monitoring.ts, gated by __WRANGLER_ENV__ — see FR-004/FR-005). Initialized before the first
+// ./monitoring.ts, gated by __CLOUDFLARE_ENV__ — see FR-004/FR-005). Initialized before the first
 // render so it can capture errors from render itself, not just post-mount.
 Sentry.init(buildClientMonitoringConfig());
 

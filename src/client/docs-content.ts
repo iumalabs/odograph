@@ -214,7 +214,7 @@ export const en: DocSection[] = [
       {
         kind: "paragraph",
         text:
-          "Deployment is plain `wrangler` commands run from your own machine against your own Cloudflare account — there's no Docker image, and no third-party auth gateway sits in front of the app.",
+          "Deployment is plain `cf` commands run from your own machine against your own Cloudflare account — there's no Docker image, and no third-party auth gateway sits in front of the app.",
       },
       {
         kind: "list",
@@ -229,7 +229,7 @@ export const en: DocSection[] = [
             text:
               "Google sign-in is optional; email sending (magic-link and reminder mail) needs Cloudflare Email Routing enabled on a domain you control.",
           },
-          { label: "Deploy — ", text: "build and `wrangler deploy`. Your instance is live." },
+          { label: "Deploy — ", text: "build and `cf deploy`. Your instance is live." },
         ],
       },
       {
@@ -436,7 +436,7 @@ export const ru: DocSection[] = [
       {
         kind: "paragraph",
         text:
-          "Развёртывание — это обычные команды `wrangler`, запускаемые с вашей машины в ваш собственный аккаунт Cloudflare — образа Docker нет, и перед приложением не стоит сторонний шлюз аутентификации.",
+          "Развёртывание — это обычные команды `cf`, запускаемые с вашей машины в ваш собственный аккаунт Cloudflare — образа Docker нет, и перед приложением не стоит сторонний шлюз аутентификации.",
       },
       {
         kind: "list",
@@ -456,7 +456,7 @@ export const ru: DocSection[] = [
           },
           {
             label: "Развёртывание — ",
-            text: "сборка и `wrangler deploy`. Ваш экземпляр в сети.",
+            text: "сборка и `cf deploy`. Ваш экземпляр в сети.",
           },
         ],
       },

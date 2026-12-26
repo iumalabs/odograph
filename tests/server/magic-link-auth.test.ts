@@ -6,7 +6,7 @@ import {
   linkMagicLinkIdentity,
 } from "../../src/server/db/repository";
 
-// D1 storage in @cloudflare/vitest-pool-workers is isolated per test *file*,
+// D1 storage in @cloudflare/vitest-plugin is isolated per test *file*,
 // not per `it()` (see tests/server/passkey-auth.test.ts) — each test below
 // uses its own unique email so tests never observe each other's tokens or
 // identities.

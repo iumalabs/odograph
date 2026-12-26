@@ -83,7 +83,7 @@ app.onError((err, c) => {
 // ./monitoring/config.ts, gated by env.ENVIRONMENT — see FR-004/FR-005). withSentry() wraps both
 // `fetch` and `scheduled` below; the handler bodies themselves are otherwise unchanged.
 const handler = {
-  // `assets.run_worker_first = true` (wrangler.toml) routes every request here first, including
+  // `assets.runWorkerFirst` (cloudflare.config.ts) routes every request here first, including
   // the ones a static-asset layer would otherwise serve without ever reaching the Worker — the
   // only way to attach a fresh per-request CSP nonce to the HTML document (specs/015-csp-nonces).
   // The branch below is on the URL path, never on app.fetch's response status: a legitimate API
@@ -96,7 +96,7 @@ const handler = {
     }
 
     const assetResponse = await env.ASSETS.fetch(request);
-    // Only preview/production serve the pre-built dist/client (zero inline <script>/<style>,
+    // Only preview/production serve the pre-built client (zero inline <script>/<style>,
     // confirmed — specs/015-csp-nonces/research.md). "development" is `deno task dev`'s Vite dev
     // server, which injects its own un-nonced inline script (the React Fast Refresh preamble) —
     // a strict CSP there blocks Vite's own tooling, not an attacker, breaking local iteration for
@@ -114,7 +114,7 @@ const handler = {
     applySecurityHeaders(response.headers);
     return response;
   },
-  // The daily sweep (wrangler.toml's [triggers]) — the only entry point in this codebase
+  // The daily sweep (cloudflare.config.ts's triggers) — the only entry point in this codebase
   // reaching evaluateAllReminders/evaluateAllDocumentReminders, both of which deliberately have
   // no per-request TenantContext. Two sequential sweeps, one shared schedule (specs/024
   // research.md) — no separate Cron trigger needed for document expiry reminders.

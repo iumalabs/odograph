@@ -6,10 +6,11 @@ database/bucket/namespace names throughout).
 
 ## D1 (vehicles, records, reminders, sessions, credentials, tokens)
 
-D1 is the source of truth for everything except attachment files. Back it up with a SQL export:
+D1 is the source of truth for everything except attachment files. Back it up with a SQL export. This
+needs `wrangler`, as `cf` cannot export a database yet; the project itself does not use it:
 
 ```sh
-deno run -A npm:wrangler@<pinned version> d1 export <your-database-name> --remote --output backup.sql
+deno run -A npm:wrangler@4 d1 export <your-database-name> --remote --output backup.sql
 ```
 
 This produces a plain SQL dump (schema + data) you can store anywhere — encrypt it before storing it
@@ -19,7 +20,7 @@ and every user's data.
 **Restore** to a fresh or existing database:
 
 ```sh
-deno run -A npm:wrangler@<pinned version> d1 execute <your-database-name> --remote --file backup.sql
+deno run -A npm:wrangler@4 d1 execute <your-database-name> --remote --file backup.sql
 ```
 
 Restoring into a database that already has data will fail on primary-key/unique-constraint conflicts
@@ -42,12 +43,12 @@ R2 has no built-in "export bucket" command. Two supported approaches:
   ([Cloudflare's rclone guide](https://developers.cloudflare.com/r2/examples/rclone/)), then
   `rclone sync
   r2:<your-bucket> ./local-backup/`.
-- **`wrangler r2 object get`** one key at a time, for a small number of objects or scripting a
-  one-off backup — list keys first with `wrangler r2 object list <your-bucket> --remote` (JSON,
-  script around it), then fetch each.
+- **`cf r2 objects get`** one key at a time, for a small number of objects or scripting a one-off
+  backup — list keys first with `deno run -A npm:cf r2 objects list --bucket-name <your-bucket>`
+  (JSON, script around it), then fetch each.
 
 **Restore** is the reverse of whichever tool you used to back up (`rclone sync` in the other
-direction, or `wrangler r2 object put` per key). Object keys are already tenant/record-scoped paths
+direction, or `cf r2 objects put` per key). Object keys are already tenant/record-scoped paths
 (`tenants/<tenantId>/service-records/<recordId>/<attachmentId>`), so restoring the exact same keys
 back into the bucket re-links them to the matching D1 rows automatically — no separate mapping step,
 as long as the D1 restore and the R2 restore are from backups taken close enough together that the
@@ -76,8 +77,8 @@ invalid, and is naturally overwritten or expires on its own TTL) — there's not
 2. Restore the D1 SQL dump.
 3. Restore the R2 objects.
 4. Leave KV empty — it repopulates itself from D1 as real requests come in.
-5. Point `wrangler.toml`'s bindings at the restored resources' new ids if they changed, and
-   redeploy.
+5. Point the bindings in `cloudflare.config.ts` at the restored resources' new ids if they changed,
+   and redeploy.
 
 There is no partial/point-in-time recovery beyond "restore your most recent export" — D1 exports are
 full snapshots, not incremental. If you need finer-grained recovery, increase your backup frequency

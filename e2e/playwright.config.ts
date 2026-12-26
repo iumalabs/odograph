@@ -51,7 +51,7 @@ export default defineConfig({
   // server sends about 70 unbundled modules per page load and sometimes stalls every request for
   // several seconds, which made tests flaky (issue #343).
   //
-  // ENVIRONMENT stays "development" (the wrangler.toml default), which is what keeps
+  // ENVIRONMENT stays "development" (the default in cloudflare.config.ts), which is what keeps
   // /api/v1/_dev/session reachable for auth bootstrap (see support/dev-session.ts).
   webServer: {
     // Goes through the root project's own tasks, so it uses the Vite version pinned in the root

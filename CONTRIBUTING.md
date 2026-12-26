@@ -51,4 +51,4 @@ restate or contradict its rules in individual specs.
 
 - Every PR gets an isolated Cloudflare preview deployment via GitHub Actions.
 - Merges to `main` deploy to production via GitHub Actions.
-- There is no local `wrangler deploy` path — see [docs/deployment.md](docs/deployment.md).
+- There is no local `cf deploy` path — see [docs/deployment.md](docs/deployment.md).
