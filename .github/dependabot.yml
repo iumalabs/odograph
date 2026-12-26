@@ -16,6 +16,9 @@ updates:
     schedule:
       interval: "weekly"
     # Wait a week, so that a broken or malicious release can be withdrawn first.
+    # This covers the versions in deno.json. For the ones Deno picks for deno.lock,
+    # minimumDependencyAge in deno.json and e2e/deno.json does the same. To take an urgent fix
+    # sooner, run `deno install --minimum-dependency-age=0`.
     cooldown:
       default-days: 7
     commit-message:
