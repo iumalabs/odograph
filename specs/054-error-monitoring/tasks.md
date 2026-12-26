@@ -75,6 +75,10 @@ actually sees.
       FlightDeck issue with a readable stack trace and no `Cookie`/`Authorization` header or request
       body attached; a deliberate client-side error does the same; pointing the DSN at an
       unreachable host and repeating the server case confirms the API response is unaffected (FR-007)
+      **Partly checked (2026-12-27):** a browser error from production has a readable stack trace. A
+      server error was checked locally against a stand-in for FlightDeck: it carries the release and
+      no cookie, authorization header or request body, and the API answers the same way when the
+      stand-in is down. No server error from production has reached FlightDeck yet.
 
 **Checkpoint**: The core promise of this feature works end to end (SC-001, SC-002, SC-003). This is
 the MVP.
@@ -92,13 +96,15 @@ stays correct (same "verification only" shape as specs/022's later stories).
       `buildServerMonitoringConfig(...).release` is read from `.release-please-manifest.json` via
       the same import path `src/client/version.ts` uses, as a regression guard against the two sides
       drifting to different values
-- [ ] T012 [US2] Live-verify (quickstart.md step 5): the release tag on issues captured in T010
+- [X] T012 [US2] Live-verify (quickstart.md step 5): the release tag on issues captured in T010
       matches `APP_VERSION` for the build under test, not a Cloudflare-internal version id; then
       bump `.release-please-manifest.json` to a second version, rebuild/redeploy, trigger a new
       error unique to this second build, and confirm FlightDeck's release view attributes it to the
       second release while the first release's issue from T010 stays attributed to the first —
       matching spec.md's own Independent Test for this story (two sequential releases, not a
       single-build tag check)
+      **Checked (2026-12-27)** with browser errors from production: FlightDeck keeps the one from
+      1.23.1 and the one from 1.23.3 as separate issues, each with its own release.
 
 **Checkpoint**: SC-005 confirmed — issues are attributable to a specific shipped build.
 
@@ -126,6 +132,8 @@ with enough of a breakdown to identify which step was slow — not just a single
       build produces a proportionate (not 100%) sample of traces in FlightDeck, each showing a
       duration breakdown that distinguishes request handling from data access (T014), not a single
       flat span
+      **Partly checked (2026-12-27):** locally, signed-in requests produce separate D1 and KV spans.
+      Production has had no API traffic that reads D1 since the Sentry 11 update to confirm it.
 
 **Checkpoint**: All three user stories work independently and together (SC-001 through SC-005 all
 verifiable).
@@ -142,9 +150,11 @@ verifiable).
 - [X] T018 [P] Live-verify (quickstart.md step 8): with devtools open on a production-mode build,
       confirm the CSP header includes exactly the one new `connect-src` origin from T006 and that an
       unrelated cross-origin `fetch()` is still blocked
-- [ ] T019 Live-verify (quickstart.md step 9): ship through the existing
+- [X] T019 Live-verify (quickstart.md step 9): ship through the existing
       `deploy-preview.yml`/`deploy-production.yml` pipeline unchanged (no new secret to provision —
       research.md) and repeat one error trigger against the real deployed URL
+      **Checked (2026-12-27):** one browser error from the production site, release 1.23.3, arrived
+      once. Its stack trace points to `src/client` files and lines.
 - [ ] T020 Operational check (SC-002, not a pre-merge blocker — cannot be verified until real
       production traffic exists): a few days after T019 ships to production, compare
       error/latency rates for a representative period before vs. after rollout (e.g. via Cloudflare
