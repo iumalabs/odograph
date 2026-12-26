@@ -1,0 +1,2 @@
+# Source maps are for FlightDeck only (scripts/upload-source-maps.sh).
+*.map

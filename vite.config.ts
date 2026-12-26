@@ -53,6 +53,9 @@ export default defineConfig(() => {
       __SENTRY_DEBUG__: JSON.stringify(false),
     },
     build: {
+      // For FlightDeck only (scripts/upload-source-maps.sh, issue #359). "hidden": the scripts do
+      // not point to the maps, which are removed before the deploy.
+      sourcemap: wranglerEnv === "production" ? "hidden" : false,
       // Fonts must stay same-origin url() references, never inlined as data: URIs — the CSP
       // (specs/015-csp-nonces) deliberately keeps font-src to 'self' only, matching how
       // @fontsource files are meant to be served (csp.ts's own comment: "fonts are self-hosted
