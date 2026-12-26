@@ -21,7 +21,7 @@ type CreateBody = {
 };
 
 tokens.post("/", rateLimitBySession, async (c) => {
-  const body = await c.req.json().catch(() => ({}) as CreateBody);
+  const body = await c.req.json<CreateBody>().catch(() => ({}) as CreateBody);
   if (typeof body.label !== "string" || body.label.length === 0) {
     return c.json({ error: "invalid_request" }, 400);
   }

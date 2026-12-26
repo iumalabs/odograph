@@ -63,10 +63,20 @@ fuelScans.delete("/vehicle/:id", tenantContext, async (c) => {
   return c.body(null, 204);
 });
 
+interface PairBody {
+  action?: unknown;
+  activeChoice?: unknown;
+  choice?: unknown;
+  currency?: unknown;
+  enabled?: unknown;
+  pin?: unknown;
+  zone?: unknown;
+}
+
 fuelScans.post("/vehicle/:id/pair", tenantContext, rateLimitBySession, async (c) => {
   if (c.req.header("X-Odograph") !== "scan") return c.body(null, 403);
   const db = c.env.DB, ctx = c.get("tenant"), vehicle = c.req.param("id");
-  const body = await c.req.json().catch(() => null);
+  const body = await c.req.json<PairBody | null>().catch(() => null);
   if (
     body?.action === "vehicle" && typeof body.enabled === "boolean" &&
     typeof body.activeChoice === "string"
@@ -107,8 +117,8 @@ fuelScans.post("/vehicle/:id/pair", tenantContext, rateLimitBySession, async (c)
     return c.body(null, await confirmTelegram(db, ctx, vehicle, body.pin) ? 204 : 400);
   }
   if (
-    body?.action !== "pair" || !["USD", "KGS", "EUR", "GBP"].includes(body.currency) ||
-    typeof body.zone !== "string"
+    body?.action !== "pair" || typeof body.currency !== "string" ||
+    !["USD", "KGS", "EUR", "GBP"].includes(body.currency) || typeof body.zone !== "string"
   ) return c.body(null, 400);
   try {
     new Intl.DateTimeFormat("en", { timeZone: body.zone });

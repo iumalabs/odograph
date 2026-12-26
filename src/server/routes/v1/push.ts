@@ -39,7 +39,7 @@ function validateSubscription(
 }
 
 push.post("/subscriptions", rateLimitBySession, async (c) => {
-  const body = await c.req.json().catch(() => ({}) as SubscriptionBody);
+  const body = await c.req.json<SubscriptionBody>().catch(() => ({}) as SubscriptionBody);
   const input = validateSubscription(body);
   if (!input) {
     return c.json({ error: "invalid_request" }, 400);
@@ -50,7 +50,9 @@ push.post("/subscriptions", rateLimitBySession, async (c) => {
 });
 
 push.delete("/subscriptions", rateLimitBySession, async (c) => {
-  const body = await c.req.json().catch(() => ({}) as { endpoint?: unknown });
+  const body = await c.req.json<{ endpoint?: unknown }>().catch(() =>
+    ({}) as { endpoint?: unknown }
+  );
   if (typeof body.endpoint !== "string" || body.endpoint.length === 0) {
     return c.json({ error: "invalid_request" }, 400);
   }
