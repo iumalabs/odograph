@@ -53,7 +53,7 @@ type DeleteBody = {
 };
 
 account.delete("/", rateLimitBySession, async (c) => {
-  const body = await c.req.json().catch(() => ({}) as DeleteBody);
+  const body = await c.req.json<DeleteBody>().catch(() => ({}) as DeleteBody);
   if (body.confirm !== REQUIRED_CONFIRMATION) {
     return c.json({ error: "invalid_request" }, 400);
   }

@@ -50,7 +50,9 @@ export const devSession = new Hono<AppEnv>();
 // session-bootstrap calls got fast enough to bunch into one window. Real endpoints
 // (passkey/magic-link/OIDC) keep their rate limiting completely unchanged.
 devSession.post("/", notFoundOutsideDev, async (c) => {
-  const body = await c.req.json().catch(() => ({}) as Record<string, unknown>);
+  const body = await c.req.json<Record<string, unknown>>().catch(() =>
+    ({}) as Record<string, unknown>
+  );
   const email = typeof body.email === "string"
     ? body.email
     : `dev-${crypto.randomUUID()}@example.invalid`;

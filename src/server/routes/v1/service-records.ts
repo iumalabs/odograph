@@ -96,7 +96,7 @@ function validatePatch(body: PatchBody): Partial<ServiceRecordInput> | null {
 }
 
 serviceRecords.patch("/:id", rateLimitBySession, idempotent, async (c) => {
-  const body = await c.req.json().catch(() => ({}) as PatchBody);
+  const body = await c.req.json<PatchBody>().catch(() => ({}) as PatchBody);
   const patch = validatePatch(body);
   if (!patch) {
     return c.json({ error: "invalid_request" }, 400);

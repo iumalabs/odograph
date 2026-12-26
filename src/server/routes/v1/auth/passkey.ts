@@ -27,7 +27,9 @@ export const passkeyAuth = new Hono<AppEnv>();
 // --- Registration (User Story 1) --------------------------------------------
 
 passkeyAuth.post("/register/options", rateLimitByIp, async (c) => {
-  const body = await c.req.json().catch(() => ({}) as Record<string, unknown>);
+  const body = await c.req.json<Record<string, unknown>>().catch(() =>
+    ({}) as Record<string, unknown>
+  );
   const email = typeof body.email === "string"
     ? body.email
     : `${crypto.randomUUID()}@example.invalid`;

@@ -154,7 +154,7 @@ function publicVehicle(vehicle: Vehicle) {
 }
 
 vehicles.post("/", rateLimitBySession, idempotent, async (c) => {
-  const body = await c.req.json().catch(() => ({}) as CreateBody);
+  const body = await c.req.json<CreateBody>().catch(() => ({}) as CreateBody);
   const input = validateCreate(body);
   if (!input) {
     return c.json({ error: "invalid_request" }, 400);
@@ -180,7 +180,7 @@ vehicles.get("/:id", async (c) => {
 });
 
 vehicles.patch("/:id", rateLimitBySession, async (c) => {
-  const body = await c.req.json().catch(() => ({}) as CreateBody);
+  const body = await c.req.json<CreateBody>().catch(() => ({}) as CreateBody);
   const patch = validatePatch(body);
   if (!patch) {
     return c.json({ error: "invalid_request" }, 400);
@@ -342,7 +342,7 @@ vehicles.post("/:vehicleId/service-records", rateLimitBySession, idempotent, asy
   const vehicle = await findVehicleById(c.env.DB, tenant, vehicleId);
   if (!vehicle) return c.notFound();
 
-  const body = await c.req.json().catch(() => ({}) as ServiceRecordBody);
+  const body = await c.req.json<ServiceRecordBody>().catch(() => ({}) as ServiceRecordBody);
   const input = validateServiceRecordCreate(body);
   if (!input) {
     return c.json({ error: "invalid_request" }, 400);
@@ -412,7 +412,7 @@ vehicles.post("/:vehicleId/fuel-records", rateLimitBySession, idempotent, async 
   const vehicle = await findVehicleById(c.env.DB, tenant, vehicleId);
   if (!vehicle) return c.notFound();
 
-  const body = await c.req.json().catch(() => ({}) as FuelRecordBody);
+  const body = await c.req.json<FuelRecordBody>().catch(() => ({}) as FuelRecordBody);
   const input = validateFuelRecordCreate(body);
   if (!input) {
     return c.json({ error: "invalid_request" }, 400);
@@ -493,7 +493,7 @@ vehicles.post("/:vehicleId/documents", rateLimitBySession, idempotent, async (c)
   const vehicle = await findVehicleById(c.env.DB, tenant, vehicleId);
   if (!vehicle) return c.notFound();
 
-  const body = await c.req.json().catch(() => ({}) as DocumentBody);
+  const body = await c.req.json<DocumentBody>().catch(() => ({}) as DocumentBody);
   const input = validateDocumentCreate(body);
   if (!input) {
     return c.json({ error: "invalid_request" }, 400);
@@ -547,7 +547,7 @@ vehicles.post("/:vehicleId/plan-cards", rateLimitBySession, idempotent, async (c
   const vehicle = await findVehicleById(c.env.DB, tenant, vehicleId);
   if (!vehicle) return c.notFound();
 
-  const body = await c.req.json().catch(() => ({}) as PlanCardBody);
+  const body = await c.req.json<PlanCardBody>().catch(() => ({}) as PlanCardBody);
   const input = validatePlanCardCreate(body);
   if (!input) {
     return c.json({ error: "invalid_request" }, 400);
@@ -675,7 +675,9 @@ vehicles.post(
     const vehicle = await findVehicleById(c.env.DB, tenant, vehicleId);
     if (!vehicle) return c.notFound();
 
-    const body = await c.req.json().catch(() => ({}) as { description?: unknown; id?: unknown });
+    const body = await c.req.json<{ description?: unknown; id?: unknown }>().catch(() =>
+      ({}) as { description?: unknown; id?: unknown }
+    );
     if (typeof body.description !== "string" || body.description.length === 0) {
       return c.json({ error: "invalid_request" }, 400);
     }
@@ -763,7 +765,7 @@ vehicles.post("/:vehicleId/reminder-rules", rateLimitBySession, idempotent, asyn
   const vehicle = await findVehicleById(c.env.DB, tenant, vehicleId);
   if (!vehicle) return c.notFound();
 
-  const body = await c.req.json().catch(() => ({}) as ReminderRuleBody);
+  const body = await c.req.json<ReminderRuleBody>().catch(() => ({}) as ReminderRuleBody);
   const input = validateReminderRuleCreate(body);
   if (!input) {
     return c.json({ error: "invalid_request" }, 400);
@@ -813,7 +815,7 @@ vehicles.post("/:vehicleId/photos", rateLimitBySession, idempotent, async (c) =>
   const vehicle = await findVehicleById(c.env.DB, tenant, vehicleId);
   if (!vehicle) return c.notFound();
 
-  const body = await c.req.json().catch(() => ({}) as VehiclePhotoBody);
+  const body = await c.req.json<VehiclePhotoBody>().catch(() => ({}) as VehiclePhotoBody);
   if (typeof body.category !== "string" || !VEHICLE_PHOTO_CATEGORIES.has(body.category)) {
     return c.json({ error: "invalid_request" }, 400);
   }

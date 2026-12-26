@@ -101,7 +101,7 @@ reminderRules.patch("/:id", rateLimitBySession, async (c) => {
   const id = c.req.param("id");
   const tenant = c.get("tenant");
 
-  const body = await c.req.json().catch(() => ({}) as PatchBody);
+  const body = await c.req.json<PatchBody>().catch(() => ({}) as PatchBody);
   const patch = validatePatch(body);
   if (!patch) {
     return c.json({ error: "invalid_request" }, 400);

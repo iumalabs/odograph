@@ -14,7 +14,7 @@
     "npm:@types/react@^19.3.4": "19.3.4",
     "npm:@vitejs/plugin-react@^5.2.0": "5.2.0_vite@8.4.4__@types+node@26.6.12__esbuild@0.28.2_@types+node@26.6.12",
     "npm:fido2-helpers@^1.7.2": "1.7.2",
-    "npm:hono@^4.13.1": "4.13.1",
+    "npm:hono@^5.0.3": "5.0.3",
     "npm:idb@^8.0.4": "8.0.4",
     "npm:jose@^6.3.1": "6.3.1",
     "npm:pdf-lib@^1.17.1": "1.17.1",
@@ -3276,8 +3276,8 @@
         "function-bind"
       ]
     },
-    "hono@4.13.1": {
-      "integrity": "sha512-kdJoFVv2xmayw6cY09H7AbMJMt8Jn5jdlEdXsP7AGBdF2DIptVlKlOLKXP41yPip4/a3yQPv9gVcJYI8YY04dw=="
+    "hono@5.0.3": {
+      "integrity": "sha512-2xMH6gh8+aX9cAOtx+IflNZIwEHP5tvs7ENACWW07kyAIAdSqKl3XkfcTvZLfIgmAuPvhOSVcCW6toMOMpHANw=="
     },
     "humanize-ms@1.2.1": {
       "integrity": "sha512-Fl70vYtsAFb/C06PTS9dZBo7ihau+Tu/DNCk/OyHhea07S+aeMWpFFkUaXRa8fI+ScZbEI8dfSxwY7gxZ9SAVQ==",
@@ -4972,7 +4972,7 @@
       "npm:@types/react@^19.3.4",
       "npm:@vitejs/plugin-react@^5.2.0",
       "npm:fido2-helpers@^1.7.2",
-      "npm:hono@^4.13.1",
+      "npm:hono@^5.0.3",
       "npm:idb@^8.0.4",
       "npm:jose@^6.3.1",
       "npm:pdf-lib@^1.17.1",
