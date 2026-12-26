@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.23.3](https://github.com/iumalabs/odograph/compare/v1.23.2...v1.23.3) (2026-12-26)
+
+
+### Bug Fixes
+
+* **a11y:** name the attachment file inputs ([#391](https://github.com/iumalabs/odograph/issues/391)) ([2771860](https://github.com/iumalabs/odograph/commit/2771860b69ebf0afca5e2631a298756d6160a0c6))
+* **dev:** pass secrets from .dev.vars to the local Worker ([#389](https://github.com/iumalabs/odograph/issues/389)) ([b9f8edd](https://github.com/iumalabs/odograph/commit/b9f8edd8ab7d0c8c0badc4339637456ef938fa0a))
+
 ## [1.23.2](https://github.com/iumalabs/odograph/compare/v1.23.1...v1.23.2) (2026-12-26)
 
 
