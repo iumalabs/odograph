@@ -95,11 +95,12 @@ protection rule either — see the fork-PR guard below for why that's still safe
 
 Repository/environment configuration:
 
-| Name                    | Kind                                             | Used by                                                      | Notes                                                                                |
-| ----------------------- | ------------------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| `CLOUDFLARE_API_TOKEN`  | **environment secret**, `preview` environment    | `deploy-preview.yml` (declares `environment: preview`)       | scoped token, see permissions below — account-level only, no zone access             |
-| `CLOUDFLARE_API_TOKEN`  | **environment secret**, `production` environment | `deploy-production.yml` (declares `environment: production`) | scoped token, see permissions below — account-level + `iuma.dev` zone                |
-| `CLOUDFLARE_ACCOUNT_ID` | repository variable (`gh variable set`)          | both workflows                                               | `8b655d0dde6d223b9ce11116a014973a` — not sensitive, so it's a variable, not a secret |
+| Name                    | Kind                                             | Used by                                                      | Notes                                                                                                                                                  |
+| ----------------------- | ------------------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `CLOUDFLARE_API_TOKEN`  | **environment secret**, `preview` environment    | `deploy-preview.yml` (declares `environment: preview`)       | scoped token, see permissions below — account-level only, no zone access                                                                               |
+| `CLOUDFLARE_API_TOKEN`  | **environment secret**, `production` environment | `deploy-production.yml` (declares `environment: production`) | scoped token, see permissions below — account-level + `iuma.dev` zone                                                                                  |
+| `CLOUDFLARE_ACCOUNT_ID` | repository variable (`gh variable set`)          | both workflows                                               | `8b655d0dde6d223b9ce11116a014973a` — not sensitive, so it's a variable, not a secret                                                                   |
+| `FLIGHTDECK_AUTH_TOKEN` | **environment secret**, `production` environment | `deploy-production.yml`, the source map upload only          | from FlightDeck: project odograph → Settings → Integrations → "sentry-cli tokens". Without it the deploy still works, but browser errors stay minified |
 
 **Same secret name, two different values, scoped per
 [GitHub Environment](https://docs.github.com/en/actions/deployment/targeting-different-environments/using-environments-for-deployment).**

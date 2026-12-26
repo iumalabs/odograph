@@ -60,5 +60,14 @@ jobs:
           retry_wait_seconds: 15
           command: deno task migrate:production
 
+      # Before the deploy: FlightDeck applies source maps when an error arrives, not later.
+      # Monitoring must not hold up a release, so neither a failure nor a stall stops the job.
+      - name: Upload browser source maps to FlightDeck
+        timeout-minutes: 3
+        continue-on-error: true
+        env:
+          FLIGHTDECK_AUTH_TOKEN: ${{ secrets.FLIGHTDECK_AUTH_TOKEN }}
+        run: bash scripts/upload-source-maps.sh
+
       - name: Deploy to Cloudflare Workers (production)
         run: deno task deploy:production
