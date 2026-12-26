@@ -17,7 +17,7 @@
     "@types/node": "npm:@types/node@^26.6.12",
     "@types/react": "npm:@types/react@^19.3.4",
     "@types/react-dom": "npm:@types/react-dom@^19.3.0",
-    "@vitejs/plugin-react": "npm:@vitejs/plugin-react@^5.2.0",
+    "@vitejs/plugin-react": "npm:@vitejs/plugin-react@^6.3.1",
     "fido2-helpers": "npm:fido2-helpers@^1.7.2",
     "idb": "npm:idb@^8.0.4",
     "pdf-lib": "npm:pdf-lib@^1.17.1",
