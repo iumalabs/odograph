@@ -22,7 +22,7 @@
     "idb": "npm:idb@^8.0.4",
     "pdf-lib": "npm:pdf-lib@^1.17.1",
     "typescript": "npm:typescript@^7.1.2",
-    "vite": "npm:vite@^6.4.3",
+    "vite": "npm:vite@^8.4.4",
     "vite-plugin-pwa": "npm:vite-plugin-pwa@^2.0.0",
     "web-push-browser": "npm:web-push-browser@^1.4.2",
     "vitest": "npm:vitest@^4.1.10",
