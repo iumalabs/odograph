@@ -8,7 +8,7 @@
     "jose": "npm:jose@^6.3.1",
     "react": "npm:react@^19.3.1",
     "react-dom": "npm:react-dom@^19.3.1",
-    "@cloudflare/vite-plugin": "npm:@cloudflare/vite-plugin@^1.51.3",
+    "@cloudflare/vite-plugin": "npm:@cloudflare/vite-plugin@^2.2.0",
     "@cloudflare/vitest-pool-workers": "npm:@cloudflare/vitest-pool-workers@^0.23.0",
     "@sentry/cloudflare": "npm:@sentry/cloudflare@^11.28.0",
     "@sentry/react": "npm:@sentry/react@^11.28.0",
