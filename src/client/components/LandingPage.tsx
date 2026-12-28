@@ -23,8 +23,8 @@ type LandingPageProps = {
   magicLinkOutcome: MagicLinkOutcome;
   oidcOutcome: OidcOutcome;
   oidcProvider: OidcProvider;
-  googleSignInUrl: string;
-  cloudflareSignInUrl: string;
+  googleSignInUrl: string | null;
+  cloudflareSignInUrl: string | null;
   error: string | null;
   changesWaiting: boolean;
 };

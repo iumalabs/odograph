@@ -19,8 +19,8 @@ type SignInCardProps = {
   magicLinkOutcome: MagicLinkOutcome;
   oidcOutcome: OidcOutcome;
   oidcProvider: OidcProvider;
-  googleSignInUrl: string;
-  cloudflareSignInUrl: string;
+  googleSignInUrl: string | null;
+  cloudflareSignInUrl: string | null;
   error: string | null;
   changesWaiting: boolean;
 };
@@ -180,12 +180,16 @@ export function SignInCard(props: SignInCardProps) {
           {t("sendMagicLink")}
         </button>
         {magicLinkSent && <Banner kind="info">{t("magicLinkSentBanner")}</Banner>}
-        <a href={googleSignInUrl} style={secondaryButtonStyle}>
-          {t("continueWithGoogle")}
-        </a>
-        <a href={cloudflareSignInUrl} style={secondaryButtonStyle}>
-          {t("continueWithCloudflare")}
-        </a>
+        {googleSignInUrl && (
+          <a href={googleSignInUrl} style={secondaryButtonStyle}>
+            {t("continueWithGoogle")}
+          </a>
+        )}
+        {cloudflareSignInUrl && (
+          <a href={cloudflareSignInUrl} style={secondaryButtonStyle}>
+            {t("continueWithCloudflare")}
+          </a>
+        )}
       </div>
 
       {error && <Banner kind="error">{error}</Banner>}
