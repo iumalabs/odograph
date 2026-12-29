@@ -60,8 +60,8 @@ deno run -A npm:cf workers secrets update GOOGLE_CLIENT_ID --worker odograph --t
 deno run -A npm:cf workers secrets update GOOGLE_CLIENT_SECRET --worker odograph --type secret_text --text "<value>"
 ```
 
-If you skip this, leave the "Continue with Google" button unused — clicking it will fail against
-Google's own authorization endpoint rather than break the rest of the app.
+If you skip this, the "Continue with Google" button is not shown. It appears once both secrets are
+set.
 
 Cloudflare sign-in is optional too, the same way. It uses Cloudflare Access (Zero Trust) as an OIDC
 identity provider — not the app sitting behind Cloudflare Access, just consuming it as a standard
@@ -77,8 +77,7 @@ deno run -A npm:cf workers secrets update CLOUDFLARE_ACCESS_CLIENT_ID --worker o
 deno run -A npm:cf workers secrets update CLOUDFLARE_ACCESS_CLIENT_SECRET --worker odograph --type secret_text --text "<value>"
 ```
 
-If you skip this, leave the "Continue with Cloudflare" button unused — same degrade-gracefully
-behavior as an unconfigured Google button.
+If you skip this, the "Continue with Cloudflare" button is not shown. It needs all three secrets.
 
 ## 5. Email sending (magic-link sign-in and reminder notifications)
 

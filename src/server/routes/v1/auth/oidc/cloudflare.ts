@@ -8,6 +8,7 @@ import {
   exchangeCodeForTokens,
   getCloudflareJwks,
 } from "../../../../auth/oidc/cloudflare";
+import { cloudflareCredentials } from "../../../../auth/oidc/credentials";
 import { rateLimitByIp, rateLimitBySession } from "../../../../auth/rate-limit";
 import { tenantContext } from "../../../../middleware/tenant-context";
 import type { AppEnv } from "../../../../types";
@@ -30,13 +31,12 @@ function errorRedirect(requestUrl: string): Response {
 
 // The write-path step (creates an oidc_states row) — rate-limited like Google's /start.
 cloudflareOidcAuth.get("/start", rateLimitByIp, async (c) => {
-  const config = buildCloudflareConfig(
-    c.env.CLOUDFLARE_ACCESS_TEAM_DOMAIN,
-    c.env.CLOUDFLARE_ACCESS_CLIENT_ID,
-  );
+  const credentials = cloudflareCredentials(c.env);
+  if (!credentials) return errorRedirect(c.req.url);
+  const config = buildCloudflareConfig(credentials.teamDomain, credentials.clientId);
   const { state, codeVerifier } = await createOidcState(c.env.DB);
   const authorizationUrl = await buildCloudflareAuthorizationUrl(config, {
-    clientId: c.env.CLOUDFLARE_ACCESS_CLIENT_ID,
+    clientId: credentials.clientId,
     redirectUri: redirectUriFor(c.req.url),
     state,
     codeVerifier,
@@ -47,13 +47,12 @@ cloudflareOidcAuth.get("/start", rateLimitByIp, async (c) => {
 // Account linking (specs/005) — requires an already-authenticated session (FR-002/D-004); there is
 // no unauthenticated variant of this route, unlike /start.
 cloudflareOidcAuth.get("/link", tenantContext, rateLimitBySession, async (c) => {
-  const config = buildCloudflareConfig(
-    c.env.CLOUDFLARE_ACCESS_TEAM_DOMAIN,
-    c.env.CLOUDFLARE_ACCESS_CLIENT_ID,
-  );
+  const credentials = cloudflareCredentials(c.env);
+  if (!credentials) return errorRedirect(c.req.url);
+  const config = buildCloudflareConfig(credentials.teamDomain, credentials.clientId);
   const { state, codeVerifier } = await createOidcState(c.env.DB, c.get("tenant").userId);
   const authorizationUrl = await buildCloudflareAuthorizationUrl(config, {
-    clientId: c.env.CLOUDFLARE_ACCESS_CLIENT_ID,
+    clientId: credentials.clientId,
     redirectUri: redirectUriFor(c.req.url),
     state,
     codeVerifier,
@@ -71,36 +70,33 @@ cloudflareOidcAuth.get("/callback", async (c) => {
     return errorRedirect(c.req.url);
   }
 
+  const credentials = cloudflareCredentials(c.env);
+  if (!credentials) return errorRedirect(c.req.url);
+
   const consumed = await consumeOidcState(c.env.DB, state);
   if (!consumed) {
     return errorRedirect(c.req.url);
   }
 
-  const config = buildCloudflareConfig(
-    c.env.CLOUDFLARE_ACCESS_TEAM_DOMAIN,
-    c.env.CLOUDFLARE_ACCESS_CLIENT_ID,
-  );
+  const config = buildCloudflareConfig(credentials.teamDomain, credentials.clientId);
 
   const exchange = await exchangeCodeForTokens(config, {
     code,
     redirectUri: redirectUriFor(c.req.url),
     codeVerifier: consumed.codeVerifier,
-    clientId: c.env.CLOUDFLARE_ACCESS_CLIENT_ID,
-    clientSecret: c.env.CLOUDFLARE_ACCESS_CLIENT_SECRET,
+    clientId: credentials.clientId,
+    clientSecret: credentials.clientSecret,
   });
   if (!exchange.ok) {
     return errorRedirect(c.req.url);
   }
 
-  const jwks = getCloudflareJwks(
-    c.env.CLOUDFLARE_ACCESS_TEAM_DOMAIN,
-    c.env.CLOUDFLARE_ACCESS_CLIENT_ID,
-  );
+  const jwks = getCloudflareJwks(credentials.teamDomain, credentials.clientId);
 
   if (consumed.linkingUserId) {
     const linkResult = await completeCloudflareLink(c.env.DB, config, exchange.idToken, {
       jwks,
-      audience: c.env.CLOUDFLARE_ACCESS_CLIENT_ID,
+      audience: credentials.clientId,
       linkingUserId: consumed.linkingUserId,
     });
     if (!linkResult.ok) {
@@ -112,7 +108,7 @@ cloudflareOidcAuth.get("/callback", async (c) => {
 
   const result = await completeCloudflareSignIn(c.env.DB, config, exchange.idToken, {
     jwks,
-    audience: c.env.CLOUDFLARE_ACCESS_CLIENT_ID,
+    audience: credentials.clientId,
   });
   if (!result.ok) {
     return errorRedirect(c.req.url);

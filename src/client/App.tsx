@@ -6,9 +6,11 @@ import { MagicLinkRequestError, requestMagicLink, requestMagicLinkLink } from ".
 import {
   CLOUDFLARE_LINK_URL,
   CLOUDFLARE_SIGN_IN_URL,
+  getOidcProviders,
   GOOGLE_LINK_URL,
   GOOGLE_SIGN_IN_URL,
 } from "./auth/oidc";
+import type { OidcProviders } from "./auth/oidc";
 import { getCurrentIdentity } from "./auth/session";
 import { deleteAccount, getAccountProfile, REQUIRED_CONFIRMATION_PHRASE, signOut } from "./account";
 import type { AccountProfile } from "./account";
@@ -170,6 +172,11 @@ export function App() {
   const [magicLinkOutcome, setMagicLinkOutcome] = useState<MagicLinkOutcome>(null);
   const [oidcOutcome, setOidcOutcome] = useState<OidcOutcome>(null);
   const [oidcProvider, setOidcProvider] = useState<OidcProvider>(null);
+  // Hidden until the server confirms them, and if it cannot be asked: neither works without it.
+  const [oidcProviders, setOidcProviders] = useState<OidcProviders>({
+    google: false,
+    cloudflare: false,
+  });
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   // Distinct from `vehicles.length === 0`: that's also true before the list has even been
   // fetched for the current identity, which the stale-selectedVehicleId cleanup below must not
@@ -273,6 +280,16 @@ export function App() {
     if (oidcProviderParam === "google" || oidcProviderParam === "cloudflare") {
       setOidcProvider(oidcProviderParam);
     }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    getOidcProviders().then((found) => {
+      if (active) setOidcProviders(found);
+    }).catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Discovers an existing session on page load — passkey's identity comes
@@ -898,8 +915,8 @@ export function App() {
         magicLinkOutcome={magicLinkOutcome}
         oidcOutcome={oidcOutcome}
         oidcProvider={oidcProvider}
-        googleSignInUrl={GOOGLE_SIGN_IN_URL}
-        cloudflareSignInUrl={CLOUDFLARE_SIGN_IN_URL}
+        googleSignInUrl={oidcProviders.google ? GOOGLE_SIGN_IN_URL : null}
+        cloudflareSignInUrl={oidcProviders.cloudflare ? CLOUDFLARE_SIGN_IN_URL : null}
         error={error}
         changesWaiting={queueSnapshot.waitingForSignIn}
       />
@@ -1469,8 +1486,8 @@ export function App() {
             onAddPasskey={() => handle(addPasskey, refetchAccountProfile)}
             onLinkEmail={handleLinkEmail}
             linkEmailSent={linkEmailSent}
-            googleLinkUrl={GOOGLE_LINK_URL}
-            cloudflareLinkUrl={CLOUDFLARE_LINK_URL}
+            googleLinkUrl={oidcProviders.google ? GOOGLE_LINK_URL : null}
+            cloudflareLinkUrl={oidcProviders.cloudflare ? CLOUDFLARE_LINK_URL : null}
             onError={() => setError(t("genericError"))}
             onConfirmDelete={handleDeleteAccount}
           />

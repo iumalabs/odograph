@@ -10,8 +10,8 @@ type AccountViewProps = {
   onAddPasskey: () => void;
   onLinkEmail: () => void;
   linkEmailSent: boolean;
-  googleLinkUrl: string;
-  cloudflareLinkUrl: string;
+  googleLinkUrl: string | null;
+  cloudflareLinkUrl: string | null;
   onError: () => void;
   onConfirmDelete: () => void;
 };
@@ -98,12 +98,16 @@ export function AccountView(
             <button type="button" onClick={onAddPasskey} style={toggleStyle}>
               {t("addAnotherPasskey")}
             </button>
-            <a href={googleLinkUrl} style={{ ...toggleStyle, textDecoration: "none" }}>
-              {t("linkGoogleAccount")}
-            </a>
-            <a href={cloudflareLinkUrl} style={{ ...toggleStyle, textDecoration: "none" }}>
-              {t("linkCloudflareAccount")}
-            </a>
+            {googleLinkUrl && (
+              <a href={googleLinkUrl} style={{ ...toggleStyle, textDecoration: "none" }}>
+                {t("linkGoogleAccount")}
+              </a>
+            )}
+            {cloudflareLinkUrl && (
+              <a href={cloudflareLinkUrl} style={{ ...toggleStyle, textDecoration: "none" }}>
+                {t("linkCloudflareAccount")}
+              </a>
+            )}
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
             <span style={{ font: "400 10.5px var(--font-mono)", color: "var(--dim)" }}>

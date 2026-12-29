@@ -7,6 +7,7 @@ import {
   exchangeCodeForTokens,
   googleJwks,
 } from "../../../../auth/oidc/google";
+import { googleCredentials } from "../../../../auth/oidc/credentials";
 import { rateLimitByIp, rateLimitBySession } from "../../../../auth/rate-limit";
 import { tenantContext } from "../../../../middleware/tenant-context";
 import type { AppEnv } from "../../../../types";
@@ -29,9 +30,11 @@ function errorRedirect(requestUrl: string): Response {
 
 // The write-path step (creates an oidc_states row) — rate-limited like magic-link's /request.
 googleOidcAuth.get("/start", rateLimitByIp, async (c) => {
+  const credentials = googleCredentials(c.env);
+  if (!credentials) return errorRedirect(c.req.url);
   const { state, codeVerifier } = await createOidcState(c.env.DB);
   const authorizationUrl = await buildGoogleAuthorizationUrl({
-    clientId: c.env.GOOGLE_CLIENT_ID,
+    clientId: credentials.clientId,
     redirectUri: redirectUriFor(c.req.url),
     state,
     codeVerifier,
@@ -42,9 +45,11 @@ googleOidcAuth.get("/start", rateLimitByIp, async (c) => {
 // Account linking (specs/005) — requires an already-authenticated session (FR-004/D-004); there is
 // no unauthenticated variant of this route, unlike /start.
 googleOidcAuth.get("/link", tenantContext, rateLimitBySession, async (c) => {
+  const credentials = googleCredentials(c.env);
+  if (!credentials) return errorRedirect(c.req.url);
   const { state, codeVerifier } = await createOidcState(c.env.DB, c.get("tenant").userId);
   const authorizationUrl = await buildGoogleAuthorizationUrl({
-    clientId: c.env.GOOGLE_CLIENT_ID,
+    clientId: credentials.clientId,
     redirectUri: redirectUriFor(c.req.url),
     state,
     codeVerifier,
@@ -62,6 +67,9 @@ googleOidcAuth.get("/callback", async (c) => {
     return errorRedirect(c.req.url);
   }
 
+  const credentials = googleCredentials(c.env);
+  if (!credentials) return errorRedirect(c.req.url);
+
   const consumed = await consumeOidcState(c.env.DB, state);
   if (!consumed) {
     return errorRedirect(c.req.url);
@@ -71,8 +79,8 @@ googleOidcAuth.get("/callback", async (c) => {
     code,
     redirectUri: redirectUriFor(c.req.url),
     codeVerifier: consumed.codeVerifier,
-    clientId: c.env.GOOGLE_CLIENT_ID,
-    clientSecret: c.env.GOOGLE_CLIENT_SECRET,
+    clientId: credentials.clientId,
+    clientSecret: credentials.clientSecret,
   });
   if (!exchange.ok) {
     return errorRedirect(c.req.url);
@@ -81,7 +89,7 @@ googleOidcAuth.get("/callback", async (c) => {
   if (consumed.linkingUserId) {
     const linkResult = await completeGoogleLink(c.env.DB, exchange.idToken, {
       jwks: googleJwks(),
-      audience: c.env.GOOGLE_CLIENT_ID,
+      audience: credentials.clientId,
       linkingUserId: consumed.linkingUserId,
     });
     if (!linkResult.ok) {
@@ -93,7 +101,7 @@ googleOidcAuth.get("/callback", async (c) => {
 
   const result = await completeGoogleSignIn(c.env.DB, exchange.idToken, {
     jwks: googleJwks(),
-    audience: c.env.GOOGLE_CLIENT_ID,
+    audience: credentials.clientId,
   });
   if (!result.ok) {
     return errorRedirect(c.req.url);

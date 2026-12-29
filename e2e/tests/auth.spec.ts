@@ -1,11 +1,20 @@
+import type { Page } from "@playwright/test";
 import { bootstrapDevSession, expect, test } from "../support/dev-session.ts";
-import { addVehicle, t, vehicleCard } from "../support/app.ts";
+import { addVehicle, goToAccount, t, vehicleCard } from "../support/app.ts";
 
 // The passkey/magic-link/Google WebAuthn ceremonies themselves aren't automated here — that
 // needs a virtual WebAuthn authenticator (CDP) or a real email inbox and is tracked as follow-up
 // QA infra, not skipped silently. These specs cover what every other spec's `authedPage` fixture
 // depends on: the sign-out screen renders its real entry points, and dev-session-issued sessions
 // are genuinely tenant-isolated (constitution Principle I).
+
+/** The local server has no provider secrets, so it reports none as configured. */
+async function configureProviders(
+  page: Page,
+  providers: { google: boolean; cloudflare: boolean },
+): Promise<void> {
+  await page.route("**/api/v1/auth/oidc/providers", (route) => route.fulfill({ json: providers }));
+}
 
 test.describe("sign-out screen", () => {
   for (const width of [1589, 390]) {
@@ -31,12 +40,30 @@ test.describe("sign-out screen", () => {
   }
 
   test("shows every real sign-in entry point", async ({ page }) => {
+    await configureProviders(page, { google: true, cloudflare: true });
     await page.goto("/");
     await expect(page.getByLabel(t("emailLabel"))).toBeVisible();
     await expect(page.getByRole("button", { name: t("signUpWithPasskey") })).toBeVisible();
     await expect(page.getByRole("button", { name: t("signInWithPasskey") })).toBeVisible();
     await expect(page.getByRole("button", { name: t("sendMagicLink") })).toBeVisible();
     await expect(page.getByRole("link", { name: t("continueWithGoogle") })).toBeVisible();
+    await expect(page.getByRole("link", { name: t("continueWithCloudflare") })).toBeVisible();
+  });
+
+  test("offers only the configured providers (issue #395)", async ({ page }) => {
+    await configureProviders(page, { google: true, cloudflare: false });
+    await page.goto("/");
+    await expect(page.getByRole("link", { name: t("continueWithGoogle") })).toBeVisible();
+    await expect(page.getByRole("link", { name: t("continueWithCloudflare") })).toHaveCount(0);
+  });
+
+  test("the account page links only the configured providers (issue #395)", async ({ page, context }) => {
+    await configureProviders(page, { google: false, cloudflare: true });
+    await bootstrapDevSession(context);
+    await page.goto("/");
+    await goToAccount(page);
+    await expect(page.getByRole("link", { name: t("linkCloudflareAccount") })).toBeVisible();
+    await expect(page.getByRole("link", { name: t("linkGoogleAccount") })).toHaveCount(0);
   });
 
   test("magic-link request shows the sent banner without requiring a real email", async ({ page }) => {
