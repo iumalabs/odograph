@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.23.4](https://github.com/iumalabs/odograph/compare/v1.23.3...v1.23.4) (2026-12-30)
+
+
+### Bug Fixes
+
+* **auth:** offer only configured sign-in providers ([#396](https://github.com/iumalabs/odograph/issues/396)) ([be3d10c](https://github.com/iumalabs/odograph/commit/be3d10c45393f423cb029063c9a1928a743e76ff))
+
 ## [1.23.3](https://github.com/iumalabs/odograph/compare/v1.23.2...v1.23.3) (2026-12-26)
 
 
